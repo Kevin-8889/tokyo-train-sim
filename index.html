@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>東京電車運轉士</title>
+<meta name="claude:search" content="A 3D browser train-driving simulator covering all 13 Tokyo subway lines and the Yamanote loop line, in Traditional Chinese. The player picks a line and two stations, then drives from the cab with only the mouse: a one-handle power and brake lever, doors, horn and pointing-and-calling, stopping at the mark on time. Dusk viaducts, tunnels, gauges and a pocket watch. A metro, subway or densha-style train game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--or:#ff9500;--ye:#ffd21f;--ink:#1d1a16;--pap:#f6f3ea;--desk:#4b5350;--desk2:#363d3b;--red:#d8322a;--gr:#46d07f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#0b0c0d;color:#f6f3ea;font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;user-select:none;-webkit-user-select:none}
+[lang=ja],.ja{font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Noto Sans TC",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulation}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100dvh;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;overflow:hidden;background:#0b0c0d}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cab{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.plate{position:absolute;left:14px;top:14px;width:min(250px,46vw);background:var(--pap);color:var(--ink);border-radius:4px;overflow:hidden;box-shadow:0 3px 14px #0008}
+.plate small{display:block;font-size:13px;padding:5px 12px 0;color:#5d574c}
+.plate b{display:block;font-weight:900;font-size:25px;line-height:1.2;padding:0 12px}
+.plate i{display:block;font-style:normal;font-size:13px;padding:0 12px 5px}
+.plate u{display:block;height:8px;background:var(--or)}
+#info{position:absolute;right:14px;top:14px;text-align:right;text-shadow:0 1px 6px #000,0 0 2px #000}
+#dist{font-size:34px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+#late,#lim2{font-size:14px;font-weight:500}
+#itv{position:absolute;right:14px;top:112px;width:30%;max-width:290px;aspect-ratio:16/10;border:5px solid #23282a;border-radius:6px;pointer-events:none}
+#itv span{position:absolute;left:6px;top:3px;font-size:13px;text-shadow:0 0 3px #000}
+#coach{position:absolute;left:50%;top:16px;transform:translateX(-50%);max-width:min(480px,40vw);background:#17191ae6;padding:8px 16px;border-radius:6px;text-align:center;font-weight:500;font-size:15px}
+#sub{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:86%;text-align:center;text-shadow:0 1px 4px #000,0 0 3px #000;transition:opacity .4s;pointer-events:none}
+#sub .ja{font-size:20px;font-weight:700}#sub div:last-child{font-size:14px}
+#park{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);width:min(380px,80%);height:54px;background:#17191ae6;border-radius:6px}
+#park .z{position:absolute;top:28px;height:14px;background:var(--gr);opacity:.55}
+#park .c{position:absolute;left:50%;top:24px;width:2px;height:22px;background:#fff}
+#park .n{position:absolute;top:24px;width:6px;height:22px;margin-left:-3px;background:var(--ye);border-radius:2px}
+#park p{margin:0;text-align:center;font-size:14px;line-height:24px;font-variant-numeric:tabular-nums}
+#hand{position:absolute;left:50%;bottom:-14px;width:210px;transform:translate(-120%,110%);transition:transform .22s cubic-bezier(.2,.9,.3,1.2);pointer-events:none}
+#hand.on{transform:translate(-70%,0)}
+#call{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-weight:900;font-size:clamp(30px,6vw,58px);white-space:nowrap;color:#fff;-webkit-text-stroke:6px #c25b00;paint-order:stroke fill;opacity:0;transition:opacity .25s;pointer-events:none}
+#call.on{opacity:1}
+#card{position:absolute;left:14px;top:122px;width:min(250px,46vw);background:#17191aeb;border-radius:6px;padding:10px 14px;font-size:14px;transition:opacity .4s}
+#card b{font-size:26px;line-height:1.1;color:var(--ye)}#card div{display:flex;justify-content:space-between}
+</style>
+<div id="app">
+<div id="stage">
+<canvas id="view" aria-label="駕駛室前方景色"></canvas>
+<svg id="cab" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">
+<path d="M0 0H1000V500H0ZM34 26Q22 26 22 40V500H650V40Q650 26 638 26ZM704 26Q690 26 690 40V500H978V40Q978 26 966 26Z" fill="#202524" fill-rule="evenodd"/>
+<path d="M650 26V500M690 26V500" stroke="#3a4240" stroke-width="3"/>
+<path d="M22 500V40Q22 26 34 26H638Q650 26 650 40V500M690 500V40Q690 26 704 26H966Q978 26 978 40V500" fill="none" stroke="#0a0c0c" stroke-width="5"/>
+<path d="M120 26L22 330V60ZM210 26L60 500H100L260 26Z" fill="#fff" opacity=".028"/>
+</svg>
+<div id="hud" hidden>
+<div class="plate" lang="ja"><small id="pl0" lang="zh-Hant">下一站</small><b id="pl1"></b><i id="pl2"></i><u></u></div>
+<div id="info"><div id="dist"></div><div id="lim2"></div><div id="late"></div></div>
+<div id="itv" hidden><span>月台監視</span></div>
+<div id="coach"></div>
+<div id="card" hidden></div>
+<div id="park" hidden><p id="pkt"></p><div class="z" id="pkz"></div><div class="c"></div><div class="n" id="pkn"></div></div>
+<div id="call" class="ja"></div>
+<svg id="hand" viewBox="0 0 230 250" aria-hidden="true"><g stroke="#aaa598" stroke-width="3" stroke-linejoin="round"><path d="M128 190L186 172L212 260H142Z" fill="#1f2f4d" stroke="none"/><path d="M120 178L184 156L192 182L128 204Z" fill="#f0c040" stroke="none"/><path d="M112 180Q98 160 94 142L42 128Q28 122 32 110T50 102L92 108L66 28Q62 12 75 8T94 18L124 92Q176 84 186 118Q194 146 180 160Z" fill="#fbfaf6"/><path d="M126 94Q142 82 150 98L156 122Q156 134 146 134T132 124ZM150 98Q164 88 172 104L176 122Q176 133 166 133T156 122ZM172 106Q184 100 190 114L192 126Q190 136 182 134T176 122Z" fill="#fbfaf6"/><path d="M94 142Q108 146 122 138" fill="none"/></g></svg>
+<div id="sub"><div class="ja" id="s1"></div><div id="s2"></div></div>
+</div>
+</div>
+<style>
+#desk{flex:none;height:clamp(236px,36vh,300px);display:grid;grid-template-columns:208px minmax(0,1fr) 216px 128px;gap:14px;padding:12px 16px;background:linear-gradient(#5b6461,var(--desk) 10px,var(--desk2));border-top:3px solid #788380;box-shadow:0 -8px 30px #000a;position:relative}
+#tt{background:#fffdf3;color:#221f1a;border-radius:3px;padding:8px 10px;overflow:auto;box-shadow:inset 0 0 0 4px #d9d2bd;scrollbar-width:thin;color-scheme:light}
+#tt table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+#tt th{font-size:13px;font-weight:500;text-align:left;color:#6b6455}#tt td{border-top:1px solid #d9d2bd;padding:2px 0}
+#tt td:first-child{font-weight:700}#tt .now td{background:#ffcf7d}#tt .past td{color:#a39b88}
+#gau{width:100%;height:100%;display:block}
+#btn{display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-auto-rows:minmax(0,1fr)}
+#btn button{background:#272d2c;border-radius:6px;font-weight:700;font-size:15px;line-height:1.2;box-shadow:inset 0 2px 0 #ffffff1c,0 3px 0 #161a19;padding:4px}
+#btn button:active{transform:translateY(2px);box-shadow:none}
+#btn button:disabled{color:#87908d;cursor:default}
+#btn .go{animation:gl 1s infinite}
+#bO.go{background:#c0392b}#bC.go{background:#1e7f4b}#bP{grid-column:span 2}#bP.go{background:#ff9500;color:#241500}
+#btn .act{background:#2c6e8f}
+@keyframes gl{50%{filter:brightness(1.45)}}
+#lev{position:relative;background:#1c2120;border-radius:8px;box-shadow:inset 0 2px 10px #000;touch-action:none;cursor:grab;display:grid;grid-template-rows:repeat(13,1fr);padding:5px 0}
+#lev span{font-size:13px;line-height:1;font-weight:700;padding-left:12px;display:flex;align-items:center;color:#d9dedb;pointer-events:none}
+#lev span:nth-child(1){color:#ff6a5f}#lev span:nth-child(n+2):nth-child(-n+8){color:#ffb45e}#lev span:nth-child(n+10){color:#7fd4ff}
+#lev span.tip{background:linear-gradient(90deg,#46d07f88,#46d07f22)}
+#lev span.tip::after{content:"建議";font-size:13px;margin-left:5px;color:#c8ffdf}
+#slot{position:absolute;right:35px;top:10px;bottom:10px;width:10px;border-radius:5px;background:#000}
+#knob{position:absolute;right:8px;width:64px;height:24px;margin-top:-12px;border-radius:12px;background:linear-gradient(#5a6260,#151817 60%,#2f3534);box-shadow:0 5px 9px #000c,inset 0 1px 0 #ffffff55;pointer-events:none;transition:top .08s}
+#knob::after{content:"";position:absolute;inset:8px 26px;background:var(--red);border-radius:3px}
+@media(max-width:900px){#desk{grid-template-columns:minmax(0,1fr) 180px 112px;gap:10px;padding:10px}#tt{display:none}}
+@media(max-width:560px){#desk{height:300px;grid-template-columns:minmax(0,1fr) 112px;grid-template-rows:minmax(0,1fr) 136px}#gau{grid-area:1/1}#btn{grid-area:2/1}#lev{grid-area:1/2/3/3}#btn button{font-size:14px}#knob{width:54px}#slot{right:30px}#coach{top:112px;max-width:92%;width:max-content}#card{top:190px}#itv{top:190px;width:44%}#dist{font-size:27px}.plate b{font-size:20px}#park{bottom:76px}}
+@media(max-height:560px){#desk{height:212px}#lev span{font-size:11px}#knob{height:18px;margin-top:-9px}#card{display:none}}
+</style>
+<div id="desk" hidden>
+<div id="tt" class="ja"></div>
+<canvas id="gau" aria-label="儀表：制軔缸壓力、速度、懷錶"></canvas>
+<div id="btn">
+<button id="bP">指差確認</button>
+<button id="bO">開門</button><button id="bC">關門</button>
+<button id="bH">鳴笛</button><button id="bV">視角</button>
+<button id="bA">示範駕駛</button><button id="bM">選單</button>
+</div>
+<div id="lev" tabindex="0" role="slider" aria-label="主控制把手" aria-valuemin="-8" aria-valuemax="4" aria-valuenow="-7"></div>
+</div>
+</div>
+<style>
+.over{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:auto;background:linear-gradient(#0b0c0d00 20%,#0b0c0dcc)}
+#menu{justify-content:flex-start}#menu>*{flex:none}#menu h1{margin:auto 0 0;padding:22px clamp(16px,4vw,52px) 0;font-weight:900;font-size:clamp(36px,6vw,72px);line-height:1.05;text-shadow:0 3px 24px #000b}
+#menu h1+p{margin:6px 0 18px;padding:0 clamp(16px,4vw,52px);font-size:17px;max-width:44em;text-shadow:0 1px 8px #000}
+.sign{background:var(--pap);color:var(--ink);padding:16px clamp(16px,4vw,52px) 18px}
+#map{display:flex;overflow-x:auto;position:relative;padding:4px 0 6px;scrollbar-width:thin;color-scheme:light}
+#map button{flex:1 0 46px;background:none;padding:0;display:flex;flex-direction:column;align-items:center;position:relative;color:#8b8475}
+#map .d{width:26px;height:26px;border-radius:50%;background:var(--pap);border:5px solid #cfc7b4;font-size:0;z-index:1;margin:4px 0 8px}
+#map button::before{content:"";position:absolute;top:12px;left:0;right:0;height:10px;background:linear-gradient(90deg,var(--l) 50%,var(--r) 50%)}
+#map .in{color:var(--ink)}#map .in .d{border-color:color-mix(in srgb,var(--or) 72%,#000)}
+#map .st .d,#map .en .d{background:var(--ink);border-color:var(--ink)}#map .en .d{background:var(--red);border-color:var(--red)}
+#map .t{writing-mode:vertical-rl;font-weight:700;font-size:16px;height:6.4em;line-height:1.2}
+#map button:hover .t{color:var(--red)}
+#lines{display:flex;flex-wrap:wrap;gap:2px;margin:-4px 0 10px;position:relative}
+#lines button{flex:1 0 62px;padding:5px 2px 4px;background:none;color:var(--ink);border-radius:6px;display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.2;font-size:14px;font-weight:500;white-space:nowrap}
+#lines i{font:900 13px/1 sans-serif;width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;text-shadow:0 0 2px #0008}
+#lines button:hover{background:#e6dfce}#lines .on{background:var(--ink);color:#fff}#lines .on:hover{background:var(--ink)}
+#spec{font-size:14px;color:#665f51}#menu footer a{color:inherit}
+.row{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-top:12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{min-height:44px;padding:0 14px;border-radius:4px;background:#e6dfce;color:var(--ink);font-weight:500}
+.seg .on{background:var(--ink);color:#fff}
+.big{min-height:52px;padding:0 34px;background:var(--or);color:var(--on,#241500);font-weight:900;font-size:19px;border-radius:4px}.big:hover{filter:brightness(1.1)}#dlg .big{background:#ff9500;color:#241500}
+.row .big{margin-left:auto}
+#sum{font-weight:700}#menu footer,.note{font-size:13px;color:#665f51;margin:10px 0 0}
+#dlg{align-items:center;justify-content:center;background:#0b0c0dcc;padding:16px}
+#dlg>div{background:var(--pap);color:var(--ink);width:min(680px,100%);max-height:100%;overflow:auto;border-radius:6px;border-bottom:14px solid var(--or);padding:22px 26px}
+#dlg h2{margin:0 0 8px;font-size:30px;font-weight:900;line-height:1.15}#dlg table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+#dlg td,#dlg th{border-top:1px solid #d9d2bd;padding:6px 4px;text-align:left;vertical-align:top}#dlg th{font-weight:700;white-space:nowrap}
+.grade{font-size:72px;font-weight:900;line-height:1;color:#b35c00}
+@media(max-width:560px){#menu h1{padding-top:90px}#lines button{flex-basis:52px;font-size:13px}.row .big{width:100%}#map .t{font-size:15px}}
+</style>
+<div id="menu" class="over">
+<h1 class="ja">東京電車運轉士</h1>
+<p>十三條地下鐵加上山手線，選一條握住主控制把手。準點、平穩，把車頭停在停車線上。</p>
+<div class="sign">
+<div id="lines"></div>
+<div id="map" lang="ja"></div>
+<div class="row"><span id="sum"></span><span id="spec"></span></div>
+<div class="row"><div class="seg" id="pre"></div><div class="seg" id="lv"></div><div class="seg"><button id="mH">操作說明</button><button id="mS"></button></div><button class="big" id="go">出發</button></div>
+<footer id="lvd"></footer>
+<footer>非官方的同好作品，與東京地下鐵、東京都交通局、JR 東日本無關。車站位置、線形與地上區段取自 <a href="https://github.com/nagix/mini-tokyo-3d">Mini Tokyo 3D</a> 開放資料（MIT 授權）；坡度、速限、月台配置與時刻為遊戲設計。</footer>
+</div></div>
+<div id="dlg" class="over" hidden><div id="dlgc"></div></div>
+<div id="err" class="over" hidden style="justify-content:center;align-items:center;background:#0b0c0d;padding:24px"><p>無法啟動 3D 畫面。請確認網路連線，並使用已開啟硬體加速的 Chrome、Edge 或 Safari。</p></div>
+
+<!-- 路線資料轉換自 Mini Tokyo 3D (https://github.com/nagix/mini-tokyo-3d)
+The MIT License (MIT)
+
+Copyright (c) 2019-2026 Akihiko Kusanagi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+{
+const $=i=>document.getElementById(i), clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, KM=3.6;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* ───────── 1. 路線資料 ─────────
+ 車站位置、線形曲率與地上區段由 Mini Tokyo 3D 的資料轉換而來：
+ Copyright (c) 2019-2026 Akihiko Kusanagi, MIT License, https://github.com/nagix/mini-tokyo-3d
+ st: [站名, 假名, 羅馬字, 距起點公尺, 中文站名(不同時)]；k: 每 20 公尺一個字元的曲率；out: 地上區段 */
+const RAIL={"G":{"st":[["渋谷","しぶや","Shibuya",0,"澀谷"],["表参道","おもてさんどう","Omote-sando",1150,"表參道"],["外苑前","がいえんまえ","Gaiemmae",1930],["青山一丁目","あおやまいっちょうめ","Aoyama-itchome",2560],["赤坂見附","あかさかみつけ","Akasaka-mitsuke",3880],["溜池山王","ためいけさんのう","Tameike-sanno",4620],["虎ノ門","とらのもん","Toranomon",5400,"虎之門"],["新橋","しんばし","Shimbashi",6220],["銀座","ぎんざ","Ginza",7080],["京橋","きょうばし","Kyobashi",7800],["日本橋","にほんばし","Nihombashi",8450],["三越前","みつこしまえ","Mitsukoshimae",9060],["神田","かんだ","Kanda",9830],["末広町","すえひろちょう","Suehirocho",10860,"末廣町"],["上野広小路","うえのひろこうじ","Ueno-hirokoji",11430,"上野廣小路"],["上野","うえの","Ueno",12030],["稲荷町","いなりちょう","Inaricho",12650,"稻荷町"],["田原町","たわらまち","Tawaramachi",13400],["浅草","あさくさ","Asakusa",14150,"淺草"]],"k":"hhgedcddedcaYWXZbccbcdeeeeeeefffeeeeeeedcbaZYYZZacdfffeddeeeeeeeeeeeeeeeeeeeeeeeedddefffefinrtsokhfeeeeeeeeeeeeeeeeeeeeeeeeeefggffeeeeeeeeeeedcbbbccdefhlopmifbXSPPTZdeeeeeeeeeeeefghjmrvxxxxwwwwuqligffgilnmjgdbYVTSSSUXacddcccdghhfedddbXTSUYcfebaceghigeaWTSSTUWZekpsvwtmgeeffeedcdeeeeeeeeeeeeeeeeeeeeeeeeffggfeeeeeedaWQLIGFFGMVbehihgfeeeeeeeeeeeeeeeeeeeeeefeeeeeeeeeeeeeeeeedbYYaceeeeeedbabdfffedddeeeeeeeeeeeeeeeeeeeeeeeeeeffggfbVPNSahlnjbTNMPVZcbbcefgffffgfedcddeeeeeeeeeeeeeeeedcbcdegijhedeffeeddglqttrnjhggfeddbaYXYaceeeeeeeefeeeeeeeeeeeeffeedeeeeeeeeefgjmnnmkgecZYXXYaceeeeeeeffghjkjjjjkqy465yoeXTRRUZekrx0yslgfeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffghihhgfeeddbaZZabcdedbYTPMLLLMNQUYbdeeee","out":[[0,240]]},"M":{"st":[["荻窪","おぎくぼ","Ogikubo",0],["南阿佐ケ谷","みなみあさがや","Minami-asagaya",1570,"南阿佐谷"],["新高円寺","しんこうえんじ","Shin-koenji",2770,"新高圓寺"],["東高円寺","ひがしこうえんじ","Higashi-koenji",3660,"東高圓寺"],["新中野","しんなかの","Shin-nakano",4680],["中野坂上","なかのさかうえ","Nakano-sakaue",5830],["西新宿","にししんじゅく","Nishi-shinjuku",6820],["新宿","しんじゅく","Shinjuku",7600],["新宿三丁目","しんじゅくさんちょうめ","Shinjuku-sanchome",7970],["新宿御苑前","しんじゅくぎょえんまえ","Shinjuku-gyoemmae",8640],["四谷三丁目","よつやさんちょうめ","Yotsuya-sanchome",9530],["四ツ谷","よつや","Yotsuya",10540,"四谷"],["赤坂見附","あかさかみつけ","Akasaka-mitsuke",11740],["国会議事堂前","こっかいぎじどうまえ","Kokkai-gijidomae",12690,"國會議事堂前"],["霞ケ関","かすみがせき","Kasumigaseki",13450,"霞關"],["銀座","ぎんざ","Ginza",14440],["東京","とうきょう","Tokyo",15560],["大手町","おおてまち","Otemachi",16130],["淡路町","あわじちょう","Awajicho",17030],["御茶ノ水","おちゃのみず","Ochanomizu",17820,"御茶之水"],["本郷三丁目","ほんごうさんちょうめ","Hongo-sanchome",18610,"本鄉三丁目"],["後楽園","こうらくえん","Korakuen",19430,"後樂園"],["茗荷谷","みょうがだに","Myogadani",21230],["新大塚","しんおおつか","Shin-otsuka",22400],["池袋","いけぶくろ","Ikebukuro",24300]],"k":"eddddeeefgggiklmllkigfeeddcddddegilopnkhfeeddccccbbbccdeeeeeeeeeeeeeeedddeeeeeeeeeeeeeddcbbcccddedcaZYZabcddddccccddeeeeeeeeeeeeeeeddcddeeeeeeeeeeefffgfeeeeeeeeeeeeeeeeeeeeeeeffgiiiihfeeeeeeeeeeeeeecbbbbbcdeeeeeeeeeeeedcccdeeeffeeeeeeeeeeeeeeeeeeeeeeeeeddddefghhhggghhgggfeeeeeeedddeffeeeffgghiigfedbbbccdfhiihhigfeeeeeeeeeeeeeeeefghihfeeedeeedcccccdeeeeeeeddfjpssojdWSOKJMSXadefffhkpsusojgfeeeffeeffgfdccdeeeeeeeeeeeeeedbZYXYabddeeeeeeeeeeeeeeeeedddcbZYXXYYabdeeeeeeeeeeeeeeeeeffhijkkllkjjjihgggggfeedddcccccddeefhkosvvvvvvsokhfeeeedbYUTVYZZYVTTUWZdhlopokfYTRQPQQQQSWaehlorsssuvusrohcaZZZbeghhgggeaVQNNORVZcdaWTRRRTWZceffedeedZVSRSSTVWYbehlqtuuuwwvvuqkgeeeeddccdfghhhgfeeddddcbZYYabaZacdefhjlmkihhgfeedbXSPOPQSWadfggggffebYUQLIKOTWYXUPOPSVadfhlruvrmiggeccdddbWSPNMOSXcglqttrnjgggjkjhfeeedcdeeeedddeeddddeffecZXYbegiknonjgdaXXZcdeeeedbaabbcdeeeeeefeeeddegijiigdZWVUTTWabZYXVWYbbZVRQRVZdeghiiiijklllmoqttrpmjgedbZXXXYbeeeddcZWVVXZabZXUSQMLOUZcdeeghihfeeecccdeeeeeeeeeeedddccbccefhjmoppppponmjgfeedccbcdddefgghhhgffffeeeeeeeefgghiihfeeeeefgijkjihfeeeedcaZZZabccddefffeecbZYbirxwqkgfeeeeeeedcaZbccbbccbYYYYYZbbbbcefeedcccdeeeeeeeeeeeeeeeeeeeeeeeeeeeedcaZZZZZZZabdeeeeeeedddcaYWWWXXWWWXYbdeeeeeeeeeeegilpsttrojgefggggffe","out":[[10350,10620],[19210,19520],[21030,21320]]},"Mb":{"st":[["方南町","ほうなんちょう","Honancho",0],["中野富士見町","なかのふじみちょう","Nakano-fujimicho",1250],["中野新橋","なかのしんばし","Nakano-Shimbashi",1860],["中野坂上","なかのさかうえ","Nakano-sakaue",3210]],"k":"dcaaacdeeeeeeedcZXUUUVVWXWUSTUWWYacefedeinrttttqmjihgfeeefhjmnmkklkhfeeeeeeeeeeeeedcaXUSSSUWWVUSQONOQSVZcdeeeeeeeeefgjntxyyyyz00xrmjhgggghhgfeeeeeeefffeddeeeeeee","out":[]},"H":{"st":[["中目黒","なかめぐろ","Naka-meguro",0,"中目黑"],["恵比寿","えびす","Ebisu",1020,"惠比壽"],["広尾","ひろお","Hiro-o",2470,"廣尾"],["六本木","ろっぽんぎ","Roppongi",4140],["神谷町","かみやちょう","Kamiyacho",5640],["虎ノ門ヒルズ","とらのもんひるず","Toranomon-hills",6210,"虎之門之丘"],["霞ケ関","かすみがせき","Kasumigaseki",6980,"霞關"],["日比谷","ひびや","Hibiya",8150],["銀座","ぎんざ","Ginza",8550],["東銀座","ひがしぎんざ","Higashi-ginza",9010],["築地","つきじ","Tsukiji",9600],["八丁堀","はっちょうぼり","Hatchobori",10560],["茅場町","かやばちょう","Kayabacho",11020],["人形町","にんぎょうちょう","Ningyocho",11980],["小伝馬町","こでんまちょう","Kodemmacho",12550,"小傳馬町"],["秋葉原","あきはばら","Akihabara",13450],["仲御徒町","なかおかちまち","Naka-okachimachi",14420],["上野","うえの","Ueno",14970],["入谷","いりや","Iriya",16180],["三ノ輪","みのわ","Minowa",17360,"三之輪"],["南千住","みなみせんじゅ","Minami-senju",18150],["北千住","きたせんじゅ","Kita-senju",20200]],"k":"efgggfcYWWZdiosuvwwwurokhfdcbccddeeeedcaXTPNNNORVacccdegilpstronnnmlmmkigfeeddbYVUVYbdfggfedccddddbaabcbcdeeecZUQONOOOOOQUYcdeefghjkmnnmkhfeeefeeeeedcZWSRSWadeeefgjnruvvvvvvsmhfeeeeeeeeeecZXYZbdfghgfedbZZcgjnpqtwzzyupkfcbaaZabdeeeeeeeeeefhihgfeeffffeedcZUQPPOMLLNOPRVZbddeefghhfeeeeffffgfebZYYXXYabcdeeeeeeeeeeeefffgggffeeeeeeeeeffeedccddeeeeeeeegghhgfffeeddddddegjotxzyxz00zvpjfeeeeeeeeeeeeeeeeefghhggikjgeeffffedcbabdefghhgffffffeeeeeeeeeefffffggfffffeeeeeeeedcYTNKIHHHIJKOTXadfiihggffeeeddbXTQQUYcdeeeedcbbbbaacfjorqmifeddccdeeeeeeeeeeeeeeeeeeeeeeeeeddaYWXaeinrsqnkihikmljfbWSRSTSOLJJJLOSXbddeeeeeefeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefgijjiijiiihfeeeeeeeeeeeeeeefgijklkjhgfeeeeeeeeeeeefghgffeeeeeeeeeeeeeeeeeeeeeeedbadjkheddedcccdeeeddddccfimpssrolllkigecYWVXaceeeeeeeeeefeeeeffgfeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeddeeeeeeeeeeeddeeeeeeeeeeedeeeeeeeeeeeeeeeeeeeeeeffgghijjjkkiiiihhijkotvurokhedcaWTPONPTYcdbXTSVZcddeeeecbZYXZbdeeeeeddcbbcdeeeedcbcdddeeeffggggffeeeeeeeeeeeeeeeeeeeeeeeeeeefghhhhiihhgebZYYYXYaehihfeeee","out":[[0,320],[17680,20200]]},"T":{"st":[["中野","なかの","Nakano",0],["落合","おちあい","Ochiai",1950],["高田馬場","たかだのばば","Takadanobaba",3780],["早稲田","わせだ","Waseda",5520,"早稻田"],["神楽坂","かぐらざか","Kagurazaka",6760,"神樂坂"],["飯田橋","いいだばし","Iidabashi",7920],["九段下","くだんした","Kudanshita",8660],["竹橋","たけばし","Takebashi",9540],["大手町","おおてまち","Otemachi",10650],["日本橋","にほんばし","Nihombashi",11430],["茅場町","かやばちょう","Kayabacho",11950],["門前仲町","もんぜんなかちょう","Monzen-nakacho",13750],["木場","きば","Kiba",14800],["東陽町","とうようちょう","Toyocho",15760],["南砂町","みなみすなまち","Minami-sunamachi",17070],["西葛西","にしかさい","Nishi-kasai",19650],["葛西","かさい","Kasai",20820],["浦安","うらやす","Urayasu",22750],["南行徳","みなみぎょうとく","Minami-gyotoku",23870,"南行德"],["行徳","ぎょうとく","Gyotoku",25400,"行德"],["妙典","みょうでん","Myoden",26710],["原木中山","ばらきなかやま","Baraki-nakayama",28810],["西船橋","にしふなばし","Nishi-funabashi",30790]],"k":"eeeeffffffeeeedddeeeeeeeeeedddeeffeeedbYUTVWXWUVZbcccddefghgfeefikjgfeeeeffeefhlooligfedcbcdeddddffgfeeeefhjkjigfffhjmonlkjdVQTXYXXacdddddeeeedcbYXYejkhfdbabbbbcbaZabcddfhklkjlmmmoqrrrrpmkihffeeeeedcbaWSTXbdeeeeeeefhknonljgfeeeecaWSSWadeeeeeegmv44xqkgedbbaZYZbdedbXUVXWSPRVZcdddeeeeeeeeeeeddgkopnjgedbWROQVaddeeeeefhlqtrldXXadeeeeeeeeeeeeeeeeeeeeeeeedbXTSVYbdeeeffgintxuoiebZXXYZcefinrssplgecccdeeeegilmligeeeeeeeeeeeeeeefhkoppnlifeddcbZYZaVMINWbdeeeeeddehlnnmjgdcccdedaVPPUYbdfffdbbglnkjnsvsoossnifeeeeedbZWTPNKIILSYceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeegikkifeeeefffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffgijjhfeeeeeeeeeeffffeeeeeeeeeeeeedbZYYYZZZZabcfiloppnligeeeeeeeeedcbbbbabcdddddeeeeeeeeeeeddcdeeffggfeeeeedcbaaaaabccbaZabbcddeeeeeeeeeeeeeeeeeeeeeeeeeddddddddccddeeeeeeeeeeefffeeedcccdeeeeeeeffffeeeeeeeeeeeeeeeeeeeeeeeeedcbcdeefgjmpqrsrokhfeedcbaZZaabdefgffeeeddddeeeeeeeeeeeedcccbbbbcccdddddeeddddeeeeeeeedddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedddddeeeeeedccdfggffeeeeeeeeeeefggfecccdeeeeeeeeeeeeedddccbbbbccdeeeeeeeeeeeeeefffeeeeeeeeeeddcaZZZZZZZZabcdeeeeeeeeeeeeeeeedccbbbaaaaabdeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedddeeeeeeeeeeeeeffeeefffeffffeeddddeeeeeeeefghhhhiigfeeeeeeeeddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedddeeecbZacccbcdddcbcfhhfeeedddeeeeeefghgeccdeeeeeeeeeeeeeeeeeeeeeefghhijkkjjjkkkkkkjjjkkkkjjjkkkkkkkjhffffffffghhhhgfeecbbcdddddc","out":[[0,390],[17380,30790]]},"C":{"st":[["代々木上原","よよぎうえはら","Yoyogi-uehara",0,"代代木上原"],["代々木公園","よよぎこうえん","Yoyogi-koen",950,"代代木公園"],["明治神宮前","めいじじんぐうまえ","Meiji-jingumae<Harajuku>",2260],["表参道","おもてさんどう","Omote-sando",3030,"表參道"],["乃木坂","のぎざか","Nogizaka",4610],["赤坂","あかさか","Akasaka",5750],["国会議事堂前","こっかいぎじどうまえ","Kokkai-gijidomae",6410,"國會議事堂前"],["霞ケ関","かすみがせき","Kasumigaseki",7230,"霞關"],["日比谷","ひびや","Hibiya",8070],["二重橋前","にじゅうばしまえ","Nijubashimae<Marunouchi>",8850],["大手町","おおてまち","Otemachi",9390],["新御茶ノ水","しんおちゃのみず","Shin-ochanomizu",10710,"新御茶之水"],["湯島","ゆしま","Yushima",11920],["根津","ねづ","Nezu",13170],["千駄木","せんだぎ","Sendagi",14220,"千馱木"],["西日暮里","にしにっぽり","Nishi-nippori",15110],["町屋","まちや","Machiya",16780],["北千住","きたせんじゅ","Kita-senju",19350],["綾瀬","あやせ","Ayase",21960,"綾瀨"],["北綾瀬","きたあやせ","Kita-ayase",24060,"北綾瀨"]],"k":"eeeefgijkklllklllllkjihffeeeeeeeeeeeeeeeeeeeeeedbbbbbbbaaabcbbbddeeeeeeeeeeeeeeeeeeeeeeeeeddcdfgikkkklllkllmmkhfeeeeeefeedddeeeefgggfedcddeeeddddddeeefgghijjigfeddeeeeeffeeeeedaVOKJFAADQZdeginrsqlifeeeeeeeeeeeeeeeeeeeedcZXUTVYYXYabcdfhhhkputoifeeeeeefjnomheaWQKKRYdeeeffggghhebWUWadfgggijjiilnnljhhhijjjjihggfdcceghhiihfcaZYYZbddefhjlmlkkklmmmlkjhhgecbbbcdefgghhgfeeeedcdddcbZWSPNNMMKKNQQPTYcegijjkjihhgedddccccaXVUVZceeedcbcefffffeedcdfffeeeeeeefggfeeddeedcbcddddddccdfggfeeeffffffeeeeeeddcccbZacfgggfeeeeeeeeeeeeeedcZWVWZcefgkoqrpligfgggffeeefggfefgknnkhgggfeecZXXXXXYYWVXaddcaZacdeeeeeeeeeeedddcbabcccdeeedcaabcbbcdeeeeeeeeeeeeeeecaYZbddcbbdeeeeeedbYXYbdeffeeeeeeeeeeeeeeeeeeffhkpuxyvrnjhfeeeeeeeeffeeeeeeffffeedbYVTRTXbdefgknooonmmoqrpnmmmlkjihgecccdeefghihfffeeeeeedeeeeeeeeeeeeeeeeeeefeedbXVXYZZbdedcZWUVZceeeeeeeeeeeeeeeeeeeeeeefeeeeeeeeeeefffghjmnmlllllmmllllkklljhgffecaYXYZabcefghijjjihffgggfeeeeeeeedddccccbbcdefghhgfeeeeeeeeeeeeeeeeedcZVTSRRSTSRRRRUXZacdeeeeefggfeefhjihgffeeeeeeeffghhihhgggfeeeeeeeeeeeeeeeeeeeefgijjhgghhhghhhhjkllkkmnmkhgfeeeeeeeeeeeeedddeffeeeffeeeeddeedcbaacehiihgfeeeeefghhfdccddddddcZVQNLLLKKKKMPTYbdfhklkhffeeeeeeeeeeeeeeeeeeffgikmmljhgfeeeeeeeeeeeddcbbbaaaabbcccdeeee","out":[[0,720],[19710,24060]]},"Y":{"st":[["和光市","わこうし","Wakoshi",0],["地下鉄成増","ちかてつなります","Chikatetsu-narimasu",2190,"地下鐵成增"],["地下鉄赤塚","ちかてつあかつか","Chikatetsu-akatsuka",3600,"地下鐵赤塚"],["平和台","へいわだい","Heiwadai",5450],["氷川台","ひかわだい","Hikawadai",6790,"冰川台"],["小竹向原","こたけむかいはら","Kotake-mukaihara",8230],["千川","せんかわ","Senkawa",9310],["要町","かなめちょう","Kanamecho",10310],["池袋","いけぶくろ","Ikebukuro",11560],["東池袋","ひがしいけぶくろ","Higashi-ikebukuro",12400],["護国寺","ごこくじ","Gokokuji",13490,"護國寺"],["江戸川橋","えどがわばし","Edogawabashi",14740,"江戶川橋"],["飯田橋","いいだばし","Iidabashi",16350],["市ケ谷","いちがや","Ichigaya",17480,"市谷"],["麴町","こうじまち","Kojimachi",18400],["永田町","ながたちょう","Nagatacho",19300],["桜田門","さくらだもん","Sakuradamon",20240,"櫻田門"],["有楽町","ゆうらくちょう","Yurakucho",21200,"有樂町"],["銀座一丁目","ぎんざいっちょうめ","Ginza-itchome",21650],["新富町","しんとみちょう","Shintomicho",22410],["月島","つきしま","Tsukishima",23620],["豊洲","とよす","Toyosu",25130,"豐洲"],["辰巳","たつみ","Tatsumi",26810],["新木場","しんきば","Shin-kiba",28350]],"k":"eeeeeeeeeeeeeeeeeeeeeeedcdddeeeffffeeeeefffffgggggggggggggfffeeeeeddeffedddeefhknqsssrqolieaWSRQQQQRSUWadfgfffffeeeddddeeefgikorplhfdbabcdeedbZXXZaabbbZXWWYbdeeeeeeffghikmnljhfeeeeffeeedbYYZYXYbdeeeeeeddfiqy1yusrpmjhhgfeeeeeeefghhgfeeeeeeeeeeeeeeedcZYYYVQMNTZceedbaZabbcfhhgfeeeeedccdeefghhggghggffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedcbbaZXYacdeeeddddeeeeeeeeeeeefffeeeeeeeeeeeeeeeeeeeeeeeeeeedbbcfhigfeeeeeddddeeffffeeeefghhecbcdeeeeeeeeeeeeeeeeeeeeeefffffghiihhgggfeffeeeeeeeeeeeeeddeeeeeeeeeeedbaZZZYYZaaZZZabdedccdeeeefghgdaYWWYbdeeeeeeehnrspmkigfeffhjkjhgghgfedcbbaYYacbZYaceeeeefhkmligffedcaXSNMPTXbhntyyslgfghhgfeeeeeeeeeeeeeddeeeeeeeeeeeeefgiigfeefhiigfeeeeeefgghjmmljhfeeeffeddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefhkkjfaWSPMLLMPUaehihgecbZYZabbbcdeeeeeeeeeeeeeeeeeeeefgjmopppppppoonmkjigfeeeeeeeefghjlnpsvvsnjgfeeeeeeeddedcbcdeeeefgggffeeeeeeeeeeeeeeeefggffefffeeeedcccdddccdedcZXWYaaZYXXXYXXWWXZbdeeeeeeeeeeeeeeeeeeeeeeeeeeegjllkihfdbZXXYZXWXZbaYWWYZZZacedbZZYYYZZYWVUUVWWWXadfilnmihjjjijmmifbZXXYZZZYYYacdeffffilmjiijjhfeeeeeeeeeeeeeefhjjhfeeeeeeedccddefffeeeeeeeeeeeefhmsvqkgeeeeeeeeeeeeeeeeeeeeeeedbZZZZacddeeeeeedcccaYYadeeeeeeeeeefhihhjlmlnonlllkjhfecZYXYabbaYZceeffghijiihgffeeeeeeeeeeeeeefghgdcdeeedcaZZZXWXYZabcefimpnjghknmifeeeeeeeeeeedcbcefffeeefffdcddeeeeeeeeeedbYYaceeeeeeeeedbaZYXWWYabdegggijkkkkkkigfecaabceeeefgggffffeedeedccddcbaaZYXXWVVVVVUTUWZbcdefgghijjihgfffeeeeeeeeeeeeffffeeeeeeeffggfdccddeee","out":[[0,1600],[27550,28350]]},"Z":{"st":[["渋谷","しぶや","Shibuya",0,"澀谷"],["表参道","おもてさんどう","Omote-sando",1250,"表參道"],["青山一丁目","あおやまいっちょうめ","Aoyama-itchome",2670],["永田町","ながたちょう","Nagatacho",4160],["半蔵門","はんぞうもん","Hanzomon",5090,"半藏門"],["九段下","くだんした","Kudanshita",6670],["神保町","じんぼうちょう","Jimbocho",7250],["大手町","おおてまち","Otemachi",8710],["三越前","みつこしまえ","Mitsukoshimae",9490],["水天宮前","すいてんぐうまえ","Suitengumae",10720],["清澄白河","きよすみしらかわ","Kiyosumi-shirakawa",12430],["住吉","すみよし","Sumiyoshi",14440],["錦糸町","きんしちょう","Kinshicho",15410],["押上","おしあげ","Oshiage<SKYTREE>",16640]],"k":"baaabbbbbcdeeddddcaYWWVUVZcdddeeeeeffffeeeeedcbaZYYYZbdddccegggffeeddeeeeeeeeeeedcccdeeeeefgjnpponmljhfedddddcbbcfiihfeeeeefeeeeeeeffhhgfeddeeeeeeeeeeeeeeeeeeeeeeedcbaYXXYacdeeeeeeeeeeeeeefgggfgimpponljhfedcccbZXVUTSSTUUTSSSTTTVXZcdeeedcaZZabdefgjnomjgffedddeefghjlligeefffeeeeeedddeeddccdeegiklmmnnmllmmmmlllkhfeeeefffggggfefhgffffeeeeeeeeeeeeeefghhhhhgffeefgijjijklmmnnnnnoonnooonmnnnnljhfeeefgffedccddddddccbZVSQONNOPPPQTXadeeddeffeeeeedcbbceeeefgjmnmlmlifdbZWUVXacdeeefhhgfeedbWRPSXbdeefgihgfdcaYWWYbdfgilnonnooonnnnnooonmkigeddefggffffgghgeccccaXVVYacccbaabcdddcccccaXUTSRQQPPPPQRSTWZbefhijigfffgimoqrrqpnljhfeeeeedeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffeeeeeeeeeeeeeeeeeeeeeeeeecZWTRQPONMMPSWYaaZXXYZabdeeeeeeeeeeeeeeeefffeeeeeeedcaabdeefgggfffffeeddddeeeeeefggfefghgedcddeddddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedcbabbbaacdde","out":[]},"N":{"st":[["目黒","めぐろ","Meguro",0,"目黑"],["白金台","しろかねだい","Shirokanedai",1210],["白金高輪","しろかねたかなわ","Shirokane-takanawa",2230],["麻布十番","あざぶじゅうばん","Azabu-juban",3550],["六本木一丁目","ろっぽんぎいっちょうめ","Roppongi-itchome",4750],["溜池山王","ためいけさんのう","Tameike-sanno",5700],["永田町","ながたちょう","Nagatacho",6370],["四ツ谷","よつや","Yotsuya",7820,"四谷"],["市ケ谷","いちがや","Ichigaya",8830,"市谷"],["飯田橋","いいだばし","Iidabashi",10010],["後楽園","こうらくえん","Korakuen",11300,"後樂園"],["東大前","とうだいまえ","Todaimae",12660],["本駒込","ほんこまごめ","Hon-komagome",13470],["駒込","こまごめ","Komagome",14910],["西ケ原","にしがはら","Nishigahara",16280,"西原"],["王子","おうじ","Oji",17380],["王子神谷","おうじかみや","Oji-kamiya",18620],["志茂","しも","Shimo",20080],["赤羽岩淵","あかばねいわぶち","Akabane-iwabuchi",21240]],"k":"ijlnrtuvvvwwvusqnjhfffgiigfedcZVRQRUZdeeeeeeeeeeeffffeeeeeeeeddcddeeeedbZacdeefimpqqomjgdaWSPNMMNQTXcggdbbeffffeeefffffffeedbZZZaacdedddeeeeeddccbaZYYZZabcdddeegilllkigfefffecaabdcaZZYXVWXYZachlpqrrplihilopomjhfeaWTSUXadfggijkieaWVYceeeeeeeeeefgjmmllnolifeeeeedbWPJIPXceeedddeeefffeefffeefggggfeddcbZWUUVVWWVTSUWXYZYYZabaaXVTSSSWbeeeeefhkorsrrrrrrpligedbZYYZabbcegjklklmmkjkmmlkklmlllkjihhgffeedddeeefhjklllkkllllllljhfeeeecaZZabceefffeedccdddddccbaZaabcddeeeeghihhggggfeeeeeeeeeedbaZYXYZcdeddeghihgghijlmooonmlkkklmmlkjihgfggfecYVSSRRQPPQRQPPQRTWadeeeeeeeddddeeffgffffffgkpttsstuvwxwqjdZYXWTQOPSVZcddddcaXVVXbgkmmmlhcWRPONNPRVaegfcYWXacbZZbceeeeeeffeeeeeeeeefghiiijkllligfffggfeddcaWSSUVXbfjlmmkifeddcbaabaabcbabdeeeeeeeffggfeeeefgggfeeeefhiihhiiihhhgffgjmnnnoomjgfeeedddeecZVTTTTTTTSRRSUVXZabaaYWWZdhijmopnkihggghhgedccbZZbdeeeeeeefiklkjklmmkklmlihjkjgedcbZWUUVYbdfiklmnpqokhedbabcdddeeeeeeeeeeeeedbZZZZYXWWXacddddeefghijjihffeeeeeeedddddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefgiklllkjhgeeeedeeeeecZVSSTTVXadeffffedbZYYZabcdeeeeeededcZWWWWWWXYacddcddeeeeeddddeeeeeeeeff","out":[]},"F":{"st":[["和光市","わこうし","Wakoshi",0],["地下鉄成増","ちかてつなります","Chikatetsu-narimasu",2190,"地下鐵成增"],["地下鉄赤塚","ちかてつあかつか","Chikatetsu-akatsuka",3600,"地下鐵赤塚"],["平和台","へいわだい","Heiwadai",5450],["氷川台","ひかわだい","Hikawadai",6790,"冰川台"],["小竹向原","こたけむかいはら","Kotake-mukaihara",8230],["千川","せんかわ","Senkawa",9310],["要町","かなめちょう","Kanamecho",10310],["池袋","いけぶくろ","Ikebukuro",11300],["雑司が谷","ぞうしがや","Zoshigaya",13010,"雜司谷"],["西早稲田","にしわせだ","Nishi-waseda",14490,"西早稻田"],["東新宿","ひがししんじゅく","Higashi-shinjuku",15390],["新宿三丁目","しんじゅくさんちょうめ","Shinjuku-sanchome",16460],["北参道","きたさんどう","Kita-sando",17890,"北參道"],["明治神宮前","めいじじんぐうまえ","Meiji-jingumae<Harajuku>",19150],["渋谷","しぶや","Shibuya",20240,"澀谷"]],"k":"eeeeeeeeeeeeeeeeeeeeeeedcdddeeeffffeeeeefffffgggggggggggggfffeeeeeddeffedddeefhknqsssrqolieaWSRQQQQRSUWadfgfffffeeeddddeeefgikorplhfdbabcdeedbZXXZaabbbZXWWYbdeeeeeeffghikmnljhfeeeeffeeedbYYZYXYbdeeeeeeddfiqy1yusrpmjhhgfeeeeeeefghhgfeeeeeeeeeeeeeeedcZYYYVQMNTZceedbaZabbcfhhgfeeeeedccdeefghhggghggffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedcbbaZXYacdeeeddddeeeeeeeeeeeefffeeeeeeeeeeeeeeeeeeeeeeeeeeedbbcfhigfeeeefgggfedcccdeeeeedcceggfeeeeeeeeeeeeeeeeeeeeeeeffffgghhgghhigfffffeeeeeeeeeeedddeeeeeeeeeeedbaZZZZZZaaaZZZabccddeeffffghgdaXWWYbdddeeeefhlqtrnjhfecZXYZbdefggghijihhgecbbcddddeeeeeeffghijjjihfeeeeeeeeeefhmqsrrsrpmkigfeeeefgikmnnonllkigfeefghhgfeeedcbbcdeeeeghihdYVUXadeeeeeeeeeeefgffeeeeeffggfebYWXZacdfghgedddeeeeeeeddbZabdddeeeeeeeeeeeeeeeeeeeeeefffeeeeeddddeedefggfeeeeeeeeeeeeeeeeeeeeeeeeedddfghhjlmljhfeeeeeeeeeffgfffffeeeeeefghhfcXTPNNPRUYceeeeddddcaYYZbegijklmnmkjigffffggecaYVUTTTUVYbdfggghjlllkihgffedddcbZYYZabdegilnppppppppppnligedddddddcdeffffeeffffeddddeeeddeffeddccbZYXXXXXXXXYadeffffeeeeedcbaaZYYYY","out":[[0,1600]]},"A":{"st":[["西馬込","にしまごめ","Nishi-magome",0],["馬込","まごめ","Magome",1210],["中延","なかのぶ","Nakanobu",2170],["戸越","とごし","Togoshi",3210,"戶越"],["五反田","ごたんだ","Gotanda",4790],["高輪台","たかなわだい","Takanawadai",5580],["泉岳寺","せんがくじ","Sengakuji",6900],["三田","みた","Mita",8020],["大門","だいもん","Daimon",9510],["新橋","しんばし","Shimbashi",10570],["東銀座","ひがしぎんざ","Higashi-ginza",11490],["宝町","たからちょう","Takaracho",12250,"寶町"],["日本橋","にほんばし","Nihombashi",13020],["人形町","にんぎょうちょう","Ningyocho",13830],["東日本橋","ひがしにほんばし","Higashi-nihombashi",14590],["浅草橋","あさくさばし","Asakusabashi",15200,"淺草橋"],["蔵前","くらまえ","Kuramae",15960,"藏前"],["浅草","あさくさ","Asakusa",16790,"淺草"],["本所吾妻橋","ほんじょあづまばし","Honjo-azumabashi",17550],["押上","おしあげ","Oshiage",18380]],"k":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedcbbbaYXXXYacdeeddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffeeeeeeeeddddeeeeeeeffffeeeeeeeddddeeeeffffghihgfeeeeeeeeeeeeedddeeeefggffffffgggggfffggfeeeeddcddeeeeeeeeeeeeeeeeeeedbbbdeeeeeeeefghijllllkklljhfeeeefffeeedcZYacddccdeghijlmkhfeedbYYbdeeffggghihgghjkkknppnlkihgfffffecYSOMMNPSUXaccbaYWVXabcdeffffeeeeefghgfeeeeeeddccdghgfeeeeeeeeffeeeeeffhijjkjjkkkkjhfeeeefffffhiihfeeeeffeeefhjkjjiigfedbZWUTUUSRRSUVXZabaZZZacdeeeeeeeeedeeeeeeeeeeeeeeffeeeeeeeeeeeeeeefhijkllkklljhfeeeeeeeeeeeeeeeeeeeeeeeeeeeefhlruvuutrnjgecaXUSRRRTVYaaZZadgijigfdcbbaabccddeeeeffghgfedcbcdedddddcbbbbcdeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedddeeeeeefgjnqssrnigfgghgfeeeeedcbabdffebaacddddddddcZUQNNNNNPTXacdddfimoolifeeeeeeeeeeffggggggfffgfedefhikkjihfeeeeeeeeeeeeeeeeeffghgghhhijigfggfeeeeeeeeeeeeeedcddcbZabccbabcddddeefimppoljihghkpsttttsqmjhgfffhikjgdZUPOQUYcdedccccbcddeeeeeeeeeeeeeeeeedbXTSVYbdeeedeeedcc","out":[]},"I":{"st":[["目黒","めぐろ","Meguro",0,"目黑"],["白金台","しろかねだい","Shirokanedai",1210],["白金高輪","しろかねたかなわ","Shirokane-takanawa",2230],["三田","みた","Mita",3880],["芝公園","しばこうえん","Shibakoen",4500],["御成門","おなりもん","Onarimon",5250],["内幸町","うちさいわいちょう","Uchisaiwaicho",6260,"內幸町"],["日比谷","ひびや","Hibiya",7190],["大手町","おおてまち","Otemachi",8050],["神保町","じんぼうちょう","Jimbocho",9560],["水道橋","すいどうばし","Suidobashi",10510],["春日","かすが","Kasuga",11210],["白山","はくさん","Hakusan",12580],["千石","せんごく","Sengoku",13580],["巣鴨","すがも","Sugamo",14500,"巢鴨"],["西巣鴨","にしすがも","Nishi-sugamo",15880,"西巢鴨"],["新板橋","しんいたばし","Shin-itabashi",16890],["板橋区役所前","いたばしくやくしょまえ","Itabashi-kuyakushomae",17850,"板橋區役所前"],["板橋本町","いたばしほんちょう","Itabashihoncho",19040],["本蓮沼","もとはすぬま","Motohasunuma",19900],["志村坂上","しむらさかうえ","Shimura-sakaue",20960],["志村三丁目","しむらさんちょうめ","Shimura-sanchome",21930],["蓮根","はすね","Hasune",23100],["西台","にしだい","Nishidai",23860],["高島平","たかしまだいら","Takashimadaira",24920],["新高島平","しんたかしまだいら","Shin-takashimadaira",25600],["西高島平","にしたかしまだいら","Nishi-takashimadaira",26400]],"k":"ijlnrtuvvvwwvusqnjhfffgiigfedcZVRQRUZdeeeeeeeeeeeffffeeeeeeeeddcddeeeedbZacdeefimpqqomjgdaWSPNMMNQTWacbbceghhhgfeeeeeeeeeegjosvwwurnidaZYZaZYYZbegijjknqroliggkrxwpiebWPNQXbdeeeeeedbXRLKKLLNRWZaYYZbaZacdeeeeeeeeeeeeeddddeeffeeeeedddeeeeeeeeefffeffghhhhhhgghhhgfeeeeeddefffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefffffghhhgggfdbcddeeeeeeffghjkkjhfeeeedccccbZXVVXZcddefffedcddeeeddcdfffeeeeeeeffffeeedcbacdefffeeddefgfeeeeeeefffeeeeeecYURPONNNNNORVZcegijjigfeeeeeeeegjnrtutrokgffffeddddddcaYWXaceeeeeeeeeeeeeeeeefgknnmmljgedbYWXZcegggfeeddeeeeeeeedcccdeeeeeeeeeeefggfeeeeeeeeeeeeeefghgfffffeeeeeeeeeeeeeeeeeeeeeeddehklkkmnligfffeedcaYXXZaZXWXZZXVWXYXXWWXYXWWWXYYZbehjjjjigfeeeeeghhihgffffgghgghiigfeeeeeeeeeeedbbbdefffeeeedcbcdeffgggggffefffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefffffeedccbZXXZcdeeeeeeeeedddeeeedddcbaZYYZZZYYYYabdeeeeeeeeeeeeeeeeeeeeeeffggffhijkkkjjkkkkkjjihffeeeefhjlmnnnnligeeeeeeedccddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedcYVVZceeeeeeeeedccccdddeeeeeeeddddeeeeddddddccdeeeeeeeeeeeeeeeeeeeeeeeeedbZYYYYXVUUUUUUUVVVVXZbdfghggfeeeeeeeeeeeefgjmqrsrrrssrrrqolhfeeeeeeeeeeeeeeeeefhjlmnnnmljhhhhhgffdcZVRONNNNNNMNPTXacdeeeeeeeeeeeeeeeeefffeeedddeeefeeeffggggggfffeeeeeeeeeeeeeeeddccdeffgffeeefggfeeeeddddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","out":[[21320,26400]]},"S":{"st":[["新宿","しんじゅく","Shinjuku",0],["新宿三丁目","しんじゅくさんちょうめ","Shinjuku-sanchome",820],["曙橋","あけぼのばし","Akebonobashi",2260],["市ケ谷","いちがや","Ichigaya",3680,"市谷"],["九段下","くだんした","Kudanshita",5040],["神保町","じんぼうちょう","Jimbocho",5610],["小川町","おがわまち","Ogawamachi",6450],["岩本町","いわもとちょう","Iwamotocho",7250],["馬喰横山","ばくろよこやま","Bakuro-yokoyama",8120,"馬喰橫山"],["浜町","はまちょう","Hamacho",8690,"濱町"],["森下","もりした","Morishita",9490],["菊川","きくかわ","Kikukawa",10350],["住吉","すみよし","Sumiyoshi",11230],["西大島","にしおおじま","Nishi-ojima",12180],["大島","おおじま","Ojima",12950],["東大島","ひがしおおじま","Higashi-ojima",14090],["船堀","ふなぼり","Funabori",15770],["一之江","いちのえ","Ichinoe",17470],["瑞江","みずえ","Mizue",19170],["篠崎","しのざき","Shinozaki",20690],["本八幡","もとやわた","Motoyawata",23520]],"k":"hijjjjjigfedbaZZZabehjjhebZZZYWVXZbdgkmliffhmqokgfhklkiijigfeeeeedbaabdddcbcdeeeeeeeeeeddbZYYZaabcdeeeefghijjiijkjihhhihgeeegikkllljgebaaccZVVYbcaabcbZYZcdedbbchmqrrplidZWVUVVUUWYacdedddeeeeeeeeeeeeeeeeeeeeeedcbbcddddefgiihfeeeeeeeeeeeefgiiihhgfeeeeeeeeeeffghiihgfeeeeeeeeeeeeeeeeeeeeeefgjmqtvvtplifdaXVTSSTTTSSSSTVWYacdeeeefghhiklkkklkjihhgfeeeeeeeeeeddddefffffeegiihgffeeegikllkklmmmkiiihfeeeeeeeeeeeefffeeeeeeeedcbabdddcbZXXZbcdcbaZYYabcbZYYZbdeeeeeeeeeeefffeeeedbabbcdeeeeeeedccdeeeeeefeeeeeeeeeeeeeffgfeddddddeeeeeeeeeeeeeeeeedcbcegggfffffffeeeddcddeeeeeeefgffeddcddfggfeeeeeeeeeeeeeeeeeeeeeeeeeeeeddefghgffeeeeeeeeeedbZZbdeeeffedcbdeeeeefffffgggedccdeeffgilmkhecZXXZbdeeeeeeeeeeeeeefghiiiijjjjjjihijjihgfeeeeffeedddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeddbaaZZZZZZZYYYZbcddeeeeeeefffeeedddeeeedbbbccddeeeeeeeeeeeeeeefeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeddeeeeeeeeeeeeeeeeeeeddccbbcccbaabcccbbbbbbccbbaaabcccbcbaabccbccddddefghfcbcdeeeeeeeeeeedccceggedddbZZbcddeeedddddddedcbbcdddddeeeeeeeeeffgghjjjjjjjiijijjjjijjigfeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefghhhhhgfeeefffffffffeedcbcdedcbaabbbbaabbaZaabccdddeeeeeeeeeeeeeeddddeddddcaacdeeeef","out":[[13630,16080]]},"E":{"st":[["都庁前","とちょうまえ","Tochomae",0,"都廳前"],["新宿西口","しんじゅくにしぐち","Shinjuku-nishiguchi",780],["東新宿","ひがししんじゅく","Higashi-shinjuku",2150],["若松河田","わかまつかわだ","Wakamatsu-kawada",3150],["牛込柳町","うしごめやなぎちょう","Ushigome-yanagicho",3810],["牛込神楽坂","うしごめかぐらざか","Ushigome-kagurazaka",4830,"牛込神樂坂"],["飯田橋","いいだばし","Iidabashi",5800],["春日","かすが","Kasuga",6790],["本郷三丁目","ほんごうさんちょうめ","Hongo-sanchome",7540,"本鄉三丁目"],["上野御徒町","うえのおかちまち","Ueno-okachimachi",8740],["新御徒町","しんおかちまち","Shin-okachimachi",9540],["蔵前","くらまえ","Kuramae",10470,"藏前"],["両国","りょうごく","Ryogoku",11700,"兩國"],["森下","もりした","Morishita",12690],["清澄白河","きよすみしらかわ","Kiyosumi-shirakawa",13310],["門前仲町","もんぜんなかちょう","Monzen-nakacho",14470],["月島","つきしま","Tsukishima",15900],["勝どき","かちどき","Kachidoki",16720,"勝鬨"],["築地市場","つきじしじょう","Tsukijishijo",18150],["汐留","しおどめ","Shiodome",19060],["大門","だいもん","Daimon",20010],["赤羽橋","あかばねばし","Akabanebashi",21350],["麻布十番","あざぶじゅうばん","Azabu-juban",22060],["六本木","ろっぽんぎ","Roppongi",23190],["青山一丁目","あおやまいっちょうめ","Aoyama-itchome",24470],["国立競技場","こくりつきょうぎじょう","Kokuritsu-kyogijo",25690,"國立競技場"],["代々木","よよぎ","Yoyogi",27180,"代代木"],["新宿","しんじゅく","Shinjuku",27780],["都庁前","とちょうまえ","Tochomae",28590,"都廳前"],["西新宿五丁目","にししんじゅくごちょうめ","Nishi-shinjuku-gochome",29350],["中野坂上","なかのさかうえ","Nakano-sakaue",30520],["東中野","ひがしなかの","Higashi-nakano",31570],["中井","なかい","Nakai",32370],["落合南長崎","おちあいみなみながさき","Ochiai-minami-nagasaki",33650],["新江古田","しんえごた","Shin-egota",35260],["練馬","ねりま","Nerima",36810],["豊島園","としまえん","Toshimaen",37740,"豐島園"],["練馬春日町","ねりまかすがちょう","Nerima-kasugacho",39240],["光が丘","ひかりがおか","Hikarigaoka",40650,"光丘"]],"k":"eeeeeeeeeeeefggggffeeedaVPKHGGGHJNRWaccccbabcdeeeeeeeeefgikqw1356752wqligedddeeeeedcbbdeefhjihhikjgfeeeeeeeefeedccbbbbcdccddddcddeeeeefeecZTOOSYcdeghiiihgffeeeeeffffeefhmruvsmgdbbbccdeeeeeeeeedbZZabcdfhlmmjhffebXTQRWaddbZYZbcdeeeeeeeeeeedcccccdddaXUUXabbbcefjovyxsnigjpwyvnifdaWVXbcaVPLMRWadeedbXSMHGJQXejlkhfeeegkorrnjgfffghggjosttsroifeeghhhjmrusoifeecaWRONQVadeeeeeeedddeeeeefghhgfeeeddeefghhggebXURQRSTVYcehmruutqlhfeeeeeeeeeffeddeghggffecbbcdefgffeeedeeeeeeeeeeeeeeeeeeeeeefffeeeeeeeeeeeeeeeeeeeeeeeeeeeffefgijkkjhggfeddfhijgcWTUahnstrnifginsy0xrlhfeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefggfeeeeeeedccddeeeedddefggfeedcbbdfgfffeeeefhlrxzvoifeeeeeeeeeeeeeedbXUSRSVZcfiloppokgdddeghiijjiiijigfeeeeeeeeffffeeeeedddeeeeeeeeeeeeeeeeeeedcbcgihgeeeeeeeffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefinty12221zuojgfgikmnnnmljhfdbZXWWVWXXXXZbdeeeeeeffeeeeeeeeeeeeefgggfeeeeecYRKGEEEDEFJOVaceffgiiiihgfeeeeeeeedcaXWUUUVXZceghhgfffffeeeeeeeefhlrw02331ytmhfeeeeeeeeeeeeeeeeeedaVOIECBDGKRXceeegjpw1333440xsmihjlkhdcbZVTUWadeeeffeeeeefhklkhfeeeeeddddcaZacfgggffffffeeddeffgilosuvvuspljkortrolhfdddeedaXUTRQSXbdcZVTTWacddbaacdeeeeeeeddeefhklmoqrpmlkigeeeeeedddeeecXNFDGMSYdjqx0ytnjjjhfecZUQORVZdgjnpppnjgeeeeeeeedbYWWWVVWWWWWWWWWWWWWXZcfjnpomigfeeeeffecccddeeeeeeedddcaYXWXYacdeeecaXUSSSVZdhlptxyxwtqprvz0xrkgffffffggffeeecccccaWRPRXbegimpponkhfeeeeefhjjiggfcYSMIHHHHIILRXceefffghfcZZbcegihgffffedcbcdeeegjostqmiffeebXTQNMNRXbdeeefintwxz121000zywsnjhffeeeffeeeeeeeeeeeeeedeeeeeeeffebZabdeeeeeeeeedcaYXXXXYbdghjkmnmkihggffeeeeedeeefgiklljhffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeddbYTPNLKLNPRVYbdeeeeeeeeeeeeefgikkjiijkklkjhgedcddddeeeeddbZYXXWVVWYacddeeeeeeeeccccddeeeeeeeeeeeeeeeeeeddcbabcdeeeeeeeeeeeeeeeeeeeeeeeeedcbaaabcdeefhjklmlkhhhgfeeeeeeeedbZYXWWWXacddeeeffedbZVSRTXcfghgeddfhhhghjnruuusplhfgjnrtuutqnjgeeeefghgeeeefggdXROORWaegikmmlllljihfeecaYXXWWWWWWWWWWWWWWXXXZbdeeeeeeefffeeeeeeeeeeeffffeeeeeeeeeeeeeeefgiklmmllmnmlllmnnmjfcaZaaZXWVUVWWXWWWVVVWWWWXXYbdeddd","out":[]},"JY":{"st":[["大崎","おおさき","Osaki",0],["五反田","ごたんだ","Gotanda",800],["目黒","めぐろ","Meguro",1920,"目黑"],["恵比寿","えびす","Ebisu",3470,"惠比壽"],["渋谷","しぶや","Shibuya",4950,"澀谷"],["原宿","はらじゅく","Harajuku",6440],["代々木","よよぎ","Yoyogi",7840,"代代木"],["新宿","しんじゅく","Shinjuku",8600],["新大久保","しんおおくぼ","Shin-Okubo",9780],["高田馬場","たかだのばば","Takadanobaba",11150],["目白","めじろ","Mejiro",12010],["池袋","いけぶくろ","Ikebukuro",13180],["大塚","おおつか","Otsuka",15060],["巣鴨","すがも","Sugamo",16260,"巢鴨"],["駒込","こまごめ","Komagome",17020],["田端","たばた","Tabata",18500],["西日暮里","にしにっぽり","Nishi-Nippori",19280],["日暮里","にっぽり","Nippori",19930],["鶯谷","うぐいすだに","Uguisudani",20830],["上野","うえの","Ueno",21830],["御徒町","おかちまち","Okachimachi",22600],["秋葉原","あきはばら","Akihabara",23600],["神田","かんだ","Kanda",24370],["東京","とうきょう","Tokyo",25560],["有楽町","ゆうらくちょう","Yurakucho",26380,"有樂町"],["新橋","しんばし","Shimbashi",27460],["浜松町","はままつちょう","Hamamatsucho",28680,"濱松町"],["田町","たまち","Tamachi",30150],["高輪ゲートウェイ","たかなわげーとうぇい","Takanawa Gateway",31510,"高輪Gateway"],["品川","しながわ","Shinagawa",32280],["大崎","おおさき","Osaki",34450]],"k":"deegggffeeeeeedddeeeeeeeffedddeeeeeeeeedcbaZZZaaaaZaaabbbccdeeeeeeefgijkllllllmmllllkjhgfeeeeeeeeeeeeffeeeeeeeffgiihfcaXWVVWXadgijjjhgfdccccddeeeeeeedeeeeeddddeffeeeffffeeeeefghhgedcccccdeeeeeeedcccbaZacdeeeeedddeeedcbbcefhihgfffeeeddeeeefghgghiiiiijklmmlkkkigfeeedddeefffffeeffffeeeeeeeeeeeeeeeeeeeeeeeeeeeddeeeeefghhgffffghihhgedddeeddcdeedbZYYYYZbcdeeedddccbbbbcddeeeeeeeeeeeddcbaabdeghjjigfeedcbaabdeeeghihfcbbcdfhhhhhhgfffghhggghhhfedbaZZabccddddefgghiijjklllkjhgedcbbbbbbccddccddefggffefgggfdccdfghhhhhhgfffeeeeeeeeeeeeeefeeeeeeeeeeeeeeeeedddeeeeeeeeedeffghhgedcbcdeeedddddeeeeeeeeeeefffedddeffeeefgijihfffeeeeeeeeeeeeeeeeeeeddddeeffffeedcbbceeeeefgggfeeeeeeeeeeeffghihhijlmmlkkkmonmjiijjjjklllllkkjihfeeeeeeeeeeeeeeeeefeeeeeeeeddeeeeeeedddeeeeeeeffghhfcbbcddcbaYXXXYZZZYYXYYYZZbceeeeeeeeeddddddddddefgghggfeeeeeeeeeedddeefffffeedddddedddefeeeeeeeeeeeedcccddeedddeeeeddeeeeeeeeefhkmnnnnnnooonmmlkjkkkkkkkjgeeefffeeeeeeeedeeffffefffeeeffggggfffggggggffffffffedcccbbcdeeeeeedddddcbbccddddeeedcaaabcdeefgghhiihgfeeeeeeeeeeeeeedddddddefghgfeeeefhkmopoonnonmlklmnnnmmkigfeeeeeeeeeeedbbcddcbcdefffeedcaZXWVVWWWWXZbdefhkllkjhfffffeedeeeeeeeeeeeeeeffghhihgfeedcbaaacdeeeedddeffeddeeeeeeeeefghhhhhhhhgffeeeeeeeeffeeddeeeeeeddefgfedeeedefeeeeeeedddeeeeeefgggfecccdeefffggffeeedcbcdeeeeddbbabcegiiigfeeeffghijllmlllkigfffeeeeeeeddddcbaZZZZaaabcddddeeeeeeefffeddcaZYXXYYZaZYYZbddddeefffeeddefffggggggggghgggggggggffeeeeeeeeeeeeeefffeeeeeeeeeeeeeeeeeeeeeffgggghhhhhhhghhhiijjkjihghhgghijihhggfeeeeeeeeeeeefgffedeedddddddcccdedcbZZYYXXXYZZYYYZZZaabddeefgijigfeeeeeeeeeeeffeeeeeeeeeedddeeeeedddeeefffffffeeeeddbaZZZZYXYacdeeeeedddddcceghiiiiijjihgeeeffffeeeeeeeeeeeeeeeeeefghjkmllllllllllmmmnmlkkjkkllmmmmmmmmmmmmmmmmkigffgfeeeeeeed","out":[[0,34450]]}};
+const TIP={"渋谷":"忠犬八公像、澀谷十字路口","表参道":"表參道精品街","外苑前":"神宮球場、銀杏並木","青山一丁目":"明治神宮外苑","赤坂見附":"赤坂餐廳街","溜池山王":"日枝神社","虎ノ門":"虎之門商辦區","新橋":"SL 廣場、居酒屋街","銀座":"銀座四丁目、和光鐘樓","京橋":"美術館與畫廊街","日本橋":"日本橋、道路原點","三越前":"日本橋三越本店","末広町":"秋葉原電器街北側","上野広小路":"松坂屋、阿美橫丁南口","上野":"上野公園、動物園","稲荷町":"下谷神社","田原町":"合羽橋道具街","浅草":"雷門、淺草寺","新宿":"新宿商圈、歌舞伎町","新宿三丁目":"伊勢丹新宿店","新宿御苑前":"新宿御苑","国会議事堂前":"國會議事堂","霞ケ関":"中央官廳街","東京":"東京車站紅磚站房、皇居","大手町":"皇居東御苑","御茶ノ水":"湯島聖堂、樂器街","本郷三丁目":"東京大學","後楽園":"東京巨蛋、小石川後樂園","池袋":"太陽城、池袋商圈","中目黒":"目黑川櫻花","恵比寿":"惠比壽花園廣場","六本木":"六本木新城、森美術館","神谷町":"麻布台之丘","虎ノ門ヒルズ":"虎之門之丘","日比谷":"日比谷公園","東銀座":"歌舞伎座","築地":"築地場外市場、築地本願寺","人形町":"甘酒橫丁","秋葉原":"秋葉原電器街","仲御徒町":"阿美橫丁","高田馬場":"學生街、拉麵店","早稲田":"早稻田大學","神楽坂":"神樂坂石板小巷","飯田橋":"東京大神宮","九段下":"日本武道館、千鳥淵","竹橋":"國立近代美術館","門前仲町":"富岡八幡宮","葛西":"地下鐵博物館","代々木公園":"代代木公園","明治神宮前":"明治神宮、竹下通","乃木坂":"國立新美術館","赤坂":"赤坂 Sacas","二重橋前":"皇居外苑、丸之內","湯島":"湯島天神","根津":"根津神社","千駄木":"谷根千老街","市ケ谷":"外濠釣魚場","桜田門":"皇居櫻田門","有楽町":"高架橋下美食街","月島":"文字燒街","豊洲":"豐洲 LaLaport","新木場":"夢之島熱帶植物館","神保町":"神田古書街","水天宮前":"水天宮","清澄白河":"清澄庭園、咖啡館街","錦糸町":"錦糸公園","押上":"東京晴空塔","白金台":"東京都庭園美術館","麻布十番":"麻布十番商店街","東大前":"東京大學","駒込":"六義園、舊古河庭園","王子":"飛鳥山公園","雑司が谷":"鬼子母神堂","五反田":"目黑川沿岸","泉岳寺":"赤穗義士墓","大門":"增上寺、東京鐵塔","浅草橋":"人形與手作材料街","蔵前":"文具與職人小店","芝公園":"增上寺、東京鐵塔","御成門":"增上寺","水道橋":"東京巨蛋","巣鴨":"巢鴨地藏通商店街","都庁前":"東京都廳展望室","両国":"國技館、江戶東京博物館","勝どき":"隅田川畔","築地市場":"築地場外市場","汐留":"濱離宮恩賜庭園","赤羽橋":"東京鐵塔","国立競技場":"國立競技場","豊島園":"哈利波特影城","光が丘":"光之丘公園","原宿":"竹下通、明治神宮","新大久保":"韓國街","鶯谷":"上野公園北側","日暮里":"谷中銀座、布料街","御徒町":"阿美橫丁","浜松町":"單軌電車轉乘羽田機場","高輪ゲートウェイ":"高輪 Gateway City","品川":"新幹線轉乘、水族館"};
+const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255), SV=[.66,.69,.71];
+// c 代表色 n 編組 len 車長 v 最高速 t 隧道(1 中央鋼柱箱型 / 0 圓形潛盾) r3 第三軌 body 車身 band 色帶
+const LN={
+G:{ja:'銀座線',zh:'銀座線',op:'東京 Metro',c:'#ff9500',n:6,len:16,v:65,t:1,r3:1,body:[1,.8,.06],band:null,roof:[.55,.3,.13],first:[15,18]},
+M:{ja:'丸ノ内線',zh:'丸之內線',op:'東京 Metro',c:'#f62e36',n:6,len:18,v:75,t:1,r3:1,body:[.86,.07,.1],band:[1,1,1],first:[17,14]},
+Mb:{ja:'丸ノ内線支線',zh:'丸之內支線',op:'東京 Metro',c:'#f62e36',n:6,len:18,v:65,t:1,r3:1,body:[.86,.07,.1],band:[1,1,1],first:[0,3]},
+H:{ja:'日比谷線',zh:'日比谷線',op:'東京 Metro',c:'#9a9a90',n:7,len:20,v:80,t:1,band:[.45,.38,.33],first:[0,3]},
+T:{ja:'東西線',zh:'東西線',op:'東京 Metro',c:'#009bbf',n:10,len:20,v:100,t:0,first:[14,17]},
+C:{ja:'千代田線',zh:'千代田線',op:'東京 Metro',c:'#00a876',n:10,len:20,v:80,t:0,first:[2,5]},
+Y:{ja:'有楽町線',zh:'有樂町線',op:'東京 Metro',c:'#b18f52',n:10,len:20,v:80,t:0,band:[.85,.63,.2],first:[17,20]},
+Z:{ja:'半蔵門線',zh:'半藏門線',op:'東京 Metro',c:'#8f76d6',n:10,len:20,v:80,t:0,first:[0,3]},
+N:{ja:'南北線',zh:'南北線',op:'東京 Metro',c:'#00ac9b',n:8,len:20,v:80,t:0,first:[3,6]},
+F:{ja:'副都心線',zh:'副都心線',op:'東京 Metro',c:'#9c5e31',n:10,len:20,v:80,t:0,first:[12,15]},
+A:{ja:'浅草線',zh:'淺草線',op:'都營地下鐵',c:'#dc435f',n:8,len:18,v:70,t:1,first:[16,19]},
+I:{ja:'三田線',zh:'三田線',op:'都營地下鐵',c:'#006ab8',n:8,len:20,v:75,t:0,first:[20,23]},
+S:{ja:'新宿線',zh:'新宿線',op:'都營地下鐵',c:'#93a31a',n:10,len:20,v:75,t:0,band:[.55,.78,.12],first:[14,17]},
+E:{ja:'大江戸線',zh:'大江戶線',op:'都營地下鐵',c:'#b6007a',n:8,len:16,v:70,t:0,first:[20,23]},
+JY:{ja:'山手線',zh:'山手線',op:'JR 東日本',c:'#6fb32f',n:11,len:20,v:90,t:0,loop:1,band:[.5,.78,.2],door:[.45,.76,.2],first:[4,7]}};
+for(const id in LN){const d=LN[id],q=RAIL[id];d.id=id;d.rgb=hex(d.c);d.body=d.body||SV;if(d.band===undefined)d.band=d.rgb;d.roof=d.roof||[.45,.47,.49];d.drs=d.len===16?[3,8,13]:d.len===18?[3,9,15]:[2.6,7.5,12.5,17.4];d.big=d.len>16;
+ d.vd=d.v<=75?80:d.v<=80?100:120;d.kn=d.v>=80?11.5:9.8;d.k=[...q.k].map(c=>("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678".indexOf(c)-30)/30/95);d.out=q.out;d.len0=q.st[q.st.length-1][3];
+ d.st=(d.loop?q.st.slice(0,-1):q.st).map((a,i)=>{let n=i+1,L=id;if(id==='E')n=i?i:28;if(id==='Mb'){n=i+3;if(i===3)L='M'}if(id==='JY')n=24-i<1?54-i:24-i;return{k:a[0],h:a[1],r:a[2],s:a[3],z:a[4]||a[0],tip:TIP[a[0]]||'',code:L+String(n).padStart(2,'0')}})}
+for(const id in LN)for(const s of LN[id].st)s.tr=Object.values(LN).filter(d=>d.id!==id&&!(id==='Mb'&&d.id==='M')&&!(id==='M'&&d.id==='Mb'&&s.k!=='中野坂上')&&d.st.some(x=>x.k===s.k)).map(d=>d.zh);
+const LV=[
+{n:'見習',tol:3,slack:14,tip:1,d:'見習：把手會標示建議檔位，停車容許 ±3 公尺，時刻寬鬆。第一次玩選這個。'},
+{n:'一般',tol:1.5,slack:7,tip:0,d:'一般：沒有檔位提示，停車容許 ±1.5 公尺。'},
+{n:'達人',tol:.75,slack:3,tip:0,d:'達人：停車容許 ±0.75 公尺，時刻緊湊，還會遇到前車接近的臨時減速。'}];
+let ln='G',D=LN.G,from=15,to=18,lp=1,lvl=0,sound=true,pick=0;
+try{const o=JSON.parse(localStorage.getItem('tokyo-rail-set')||localStorage.getItem('ginza-set')||'{}');if(LN[o.ln])ln=o.ln;D=LN[ln];[from,to]=D.first;if(D.st[o.from]&&D.st[o.to]&&(D.loop||o.from!==o.to)){from=o.from;to=o.to}if(LV[o.lvl])lvl=o.lvl;if(o.lp===-1)lp=-1;if(o.sound===false)sound=false}catch(e){}
+
+for(const s of LN.JY.st)if(s.k==='原宿')s.tr=['千代田線','副都心線'];for(const q of'CF')for(const s of LN[q].st)if(s.k==='明治神宮前')s.tr.push('山手線');
+/* ───────── 2. 線形：彎道（真實曲率）、坡度、速限 ───────── */
+const DS=2;let CAR=16,NC=6,TL=96,VMAX=65,DR=[3,8,13],L=null,OX=0,OZ=0;
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function makeLine(lv,f,t){
+ CAR=D.len;NC=D.n;TL=CAR*NC;VMAX=D.v;DR=D.drs;const M=D.st.length,Q=D.len0,off=TL/2+150;let dir,A,B,st,d0;
+ if(D.loop){dir=lp;const n=((t-f)*dir+M)%M||M;A=0;B=n;st=[];for(let i=0;i<=n+1;i++)st.push(D.st[((f+dir*i)%M+M)%M]);d0=D.st[f].s}
+ else{dir=t>=f?1:-1;st=dir>0?D.st.slice():D.st.slice().reverse();A=dir>0?f:M-1-f;B=dir>0?t:M-1-t;d0=dir>0?0:Q}
+ const R=rng(ln.charCodeAt(0)*31+(dir>0?7:191)),stop=[];let q=0;st.forEach((x,i)=>{if(i){let g=(x.s-st[i-1].s)*dir;if(g<=0)g+=Q;q+=g}stop.push(q+TL+150)});
+ const last=st.length-1,end=stop[last]+60,hills=[],zones=[],P0=S=>S-TL-12,P1=S=>S+8;
+ const kAt=s=>{let d=d0+dir*(s-off);if(D.loop)d=(d%Q+Q)%Q;const i=d/20,j=Math.floor(i),K=D.k;if(d<0||d>Q)return 0;return dir*lerp(K[j]||0,K[j+1]||0,i-j)};
+ // 地上區段：換成行進方向座標，並對齊車站前後端
+ let out=[];if(D.loop)out=[[0,end]];else for(const o of D.out){let a=off+(dir>0?o[0]:Q-o[1]),b=off+(dir>0?o[1]:Q-o[0]);if((dir>0?o[0]:Q-o[1])<60)a=0;if((dir>0?o[1]:Q-o[0])>Q-60)b=end;
+  for(const S of stop){const p=P0(S),e=P1(S),m=S-TL/2;if(m>a&&m<b){a=Math.min(a,p-40);b=Math.max(b,e+40)}else{if(a>p-5&&a<e)a=e+30;if(b>p&&b<e+5)b=p-30}}
+  a=Math.max(0,a);b=Math.min(end,b);if(b-a>50)out.push([a,b])}
+ out.sort((x,y)=>x[0]-y[0]);for(let i=1;i<out.length;i++)if(out[i][0]<out[i-1][1]+60){out[i-1][1]=Math.max(out[i-1][1],out[i][1]);out.splice(i--,1)}
+ let si=0;const N=Math.ceil(end/DS)+60,P=new Float64Array(N*5);let x=0,z=0,hd=0,hi=0,run=null;
+ for(let i=0;i<last;i++){const a=stop[i]+30,b=stop[i+1]-TL-30,len=b-a;if(len>120)hills.push([a,b,(R()<.5?-1:1)*Math.min(7,len*.007)*(.4+.6*R())]);
+  if(lv===2&&i>=A&&i<B&&R()<.55&&len>250){const z0=a+len*(.25+.3*R());zones.push({a:z0,b:Math.min(b,z0+130),v:35,t:'temp'})}}
+ const flush=s=>{if(run&&s-run.a>30)zones.push({a:run.a-4,b:s,v:run.v,t:'curve'});run=null};
+ for(let i=0;i<N;i++){const s=i*DS;while(si<last&&s>stop[si]+15)si++;
+  let k=s<end?kAt(s):0;const S=stop[si],pv=si?stop[si-1]+15:0;k*=clamp(Math.min(S-TL-25-s,si?s-pv:1e9)/25,0,1);if(si===last&&s>S-TL-25)k=0;
+  const v=Math.abs(k)>1e-5?Math.max(35,Math.floor(3.6*Math.sqrt(.85/Math.abs(k))/5)*5):999;
+  if(v<VMAX){if(!run)run={a:s,v};else if(s-run.a>260&&v>=run.v+10){flush(s);run={a:s,v}}else run.v=Math.min(run.v,v)}else flush(s);
+  let y=0;while(hi<hills.length&&hills[hi][1]<s)hi++;const h=hills[hi];if(h&&s>h[0])y=h[2]*Math.sin(Math.PI*(s-h[0])/(h[1]-h[0]))**2;
+  P.set([x,y,z,hd,k],i*5);const hm=hd+k*DS/2;x+=Math.sin(hm)*DS;z-=Math.cos(hm)*DS;hd+=k*DS}
+ zones.push({a:stop[B]-150,b:stop[B]+60,v:45,t:'end'});zones.sort((x,y)=>x.a-y.a);
+ return{dir,st,stop,end,out,zones,P,N,A,B};
+}
+const inOut=s=>L.out.some(o=>s>=o[0]&&s<=o[1]),outNear=(a,b)=>L.out.some(o=>o[0]<b&&o[1]>a);
+const fr={x:0,y:0,z:0,h:0,k:0,g:0};
+function at(s,o=fr){const P=L.P,f=clamp(s/DS,0,L.N-1.001),i=f|0,t=f-i,a=i*5,b=a+5;o.x=lerp(P[a],P[b],t)-OX;o.y=lerp(P[a+1],P[b+1],t);o.z=lerp(P[a+2],P[b+2],t)-OZ;o.h=lerp(P[a+3],P[b+3],t);o.k=P[a+4];o.g=(P[b+1]-P[a+1])/DS;
+ if(s<0){o.z-=s}return o}
+function W(s,x,y){const f=at(s);return[f.x+Math.cos(f.h)*x,f.y+y,f.z+Math.sin(f.h)*x]}
+const limAt=s=>{let v=VMAX;for(const z of L.zones)if(s>=z.a&&s<z.b&&z.v<v)v=z.v;return v};
+
+/* ───────── 3. 車輛物理與自動駕駛（示範、建議檔位、時刻表共用） ───────── */
+const PW=[0,.35,.6,.8,.95], BR=.157;
+function phys(o,n,dt,rev){
+ const v=o.v,av=Math.abs(v),tr=n>0?PW[n]*Math.min(1,D.kn/Math.max(av,D.kn)):0,br=n===-8?1.4:n<0?-n*BR:0;
+ o.tr+=(tr-o.tr)*Math.min(1,dt/.5);o.br+=(br-o.br)*Math.min(1,dt/.35);
+ const drive=o.tr*(rev?-1:1)-9.8*at(o.s).g, fr2=o.br+(.02+.00012*v*v);
+ let a;if(av<1e-4){a=Math.abs(drive)<=fr2+.03?0:drive-Math.sign(drive)*fr2;o.v=a*dt}
+ else{a=drive-Math.sign(v)*fr2;const nv=v+a*dt;if(nv*v<0&&fr2>Math.abs(drive)){o.v=0}else o.v=nv}
+ o.a=a;o.s+=(v+o.v)/2*dt;
+}
+function advise(o,S){
+ const v=o.v,d=S-o.s;if(d<.12)return v>.02||d<=.12?-5:0;
+ let need=v*v/(2*d);
+ for(const z of L.zones){const vz=(z.v-2)/KM;if(z.a>o.s&&z.a-o.s<700&&v>vz)need=Math.max(need,(v*v-vz*vz)/(2*Math.max(z.a-o.s-6,2)))}
+ if(need>.6)o.bk=1;else if(need<.36)o.bk=0;
+ if(o.bk)return-clamp(Math.round(need/BR),1,7);
+ const lim=(limAt(o.s)-2)/KM;
+ if(v>lim+.5)return-2;
+ const vt=Math.sqrt(1.1*d);
+ if(d<Math.min(70,TL)){return v<Math.max(.5,vt*.55)?(d<8?1:2):0}
+ if(v<lim-1.4)o.pw=1;if(v>lim-.3)o.pw=0;return o.pw?4:0;
+}
+function idealRun(a,b){const o={s:a,v:0,tr:0,br:0,a:0};let t=0;while(t<400){phys(o,advise(o,b),.05);t+=.05;if(t>5&&o.v<.01&&b-o.s<.6)break}return t}
+
+/* ───────── 4. 3D：材質與幾何產生器 ───────── */
+if(!window.THREE){$('err').hidden=false;$('menu').hidden=true;throw Error('three.js missing')}
+const T=THREE;let ren;
+try{ren=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'})}catch(e){$('err').hidden=false;$('menu').hidden=true;throw e}
+ren.autoClear=false;
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,2,.15,900),cam2=new T.PerspectiveCamera(58,1.6,.1,200);
+const U={uHead:{value:new T.Vector3},uDir:{value:new T.Vector3(0,0,-1)},uHI:{value:1},uFog:{value:new T.Color(0x050607)},uFD:{value:.0055}};
+const VS=`attribute vec3 col;attribute float lit;varying vec3 c;varying float l;varying vec2 u;varying vec3 w;varying float d;
+void main(){c=col;l=lit;u=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;vec4 q=viewMatrix*p;d=length(q.xyz);gl_Position=projectionMatrix*q;}`;
+const FS=`uniform sampler2D map;uniform vec3 uHead,uDir,uFog;uniform float uHI,uFD;varying vec3 c;varying float l;varying vec2 u;varying vec3 w;varying float d;
+void main(){vec4 t=texture2D(map,u);if(t.a<.4)discard;vec3 al=c*t.rgb;vec3 n=normalize(cross(dFdx(w),dFdy(w)));vec3 q=uHead-w;float r=length(q);q/=max(r,.01);
+float sp=smoothstep(.72,.985,dot(-q,uDir))*uHI*(.35+.65*abs(dot(n,q)))*1.5/(1.+r*r/1100.);
+vec3 o=al*(l*vec3(1.,.985,.95)+sp*vec3(1.,.95,.84));o=1.-exp(-o*1.55);float f=exp(-pow(d*uFD,2.));gl_FragColor=vec4(mix(uFog,o,f),1.);}`;
+function tex(w,h,draw,rep=true){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,ren.capabilities.getMaxAnisotropy());return t}
+const mat=t=>new T.ShaderMaterial({uniforms:Object.assign({map:{value:t}},U),vertexShader:VS,fragmentShader:FS,side:T.DoubleSide,extensions:{derivatives:true}});
+const R0=rng(5);
+const noise=(g,w,h,n,a)=>{for(let i=0;i<n;i++){g.fillStyle=`rgba(${R0()<.5?'0,0,0':'255,255,255'},${a*R0()})`;g.fillRect(R0()*w,R0()*h,1+R0()*3,1+R0()*3)}};
+const M={
+ plain:mat(tex(4,4,(g)=>{g.fillStyle='#fff';g.fillRect(0,0,4,4)})),
+ wall:mat(tex(512,512,(g,w,h)=>{g.fillStyle='#a59f93';g.fillRect(0,0,w,h);noise(g,w,h,9000,.13);
+  for(let i=0;i<38;i++){const x=R0()*w,l=80+R0()*300,q=g.createLinearGradient(0,0,0,l);q.addColorStop(0,`rgba(30,24,18,${.12+R0()*.25})`);q.addColorStop(1,'rgba(30,24,18,0)');g.fillStyle=q;g.fillRect(x,0,4+R0()*22,l)}
+  g.strokeStyle='#4d483f';g.lineWidth=3;for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*128,0);g.lineTo(i*128,h);g.stroke()}g.lineWidth=2;g.beginPath();g.moveTo(0,256);g.lineTo(w,256);g.stroke()})),
+ floor:mat(tex(512,512,(g,w,h)=>{g.fillStyle='#57524a';g.fillRect(0,0,w,h);noise(g,w,h,16000,.3);
+  for(let i=0;i<5;i++)for(const cx of[.28,.72]){g.fillStyle='#332f2a';g.fillRect(w*cx-86,i*h/5+22,172,40);g.fillStyle='#807a6e';g.fillRect(w*cx-86,i*h/5+22,172,5)}
+  g.fillStyle='#1c1a17';g.fillRect(w/2-16,0,32,h)})),
+ tile:mat(tex(256,256,(g,w,h)=>{g.fillStyle='#e9e6dc';g.fillRect(0,0,w,h);for(let y=0;y<8;y++)for(let x=0;x<8;x++){g.fillStyle=`rgba(90,80,60,${R0()*.09})`;g.fillRect(x*32,y*32,32,32)}g.strokeStyle='#c4bfb2';g.lineWidth=1.5;for(let i=0;i<=8;i++){g.beginPath();g.moveTo(i*32,0);g.lineTo(i*32,h);g.moveTo(0,i*32);g.lineTo(w,i*32);g.stroke()}})),
+ city:mat(tex(256,512,(g,w,h)=>{g.fillStyle='#4a4a55';g.fillRect(0,0,w,h);for(let y=0;y<20;y++)for(let x=0;x<9;x++){const r=R0();g.fillStyle=r<.42?`hsl(${34+R0()*18} 85% ${62+R0()*22}%)`:r<.5?'#cfe4ff':'#23252f';g.fillRect(x*28+5,y*25.6+5,20,15)}})),
+ win:mat(tex(512,128,(g,w,h)=>{const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,'#fffdf2');q.addColorStop(.5,'#f3e6c4');q.addColorStop(1,'#b98b4e');g.fillStyle=q;g.fillRect(0,0,w,h);
+  g.strokeStyle='#9b8f78';g.lineWidth=3;for(let i=0;i<9;i++){const x=20+i*58;g.beginPath();g.moveTo(x,0);g.lineTo(x,34);g.stroke();g.beginPath();g.arc(x,42,8,0,7);g.stroke()}
+  for(let i=0;i<11;i++){const x=20+i*46+R0()*16;g.fillStyle=['#33394a','#59432f','#6b2f33','#2d4a45','#444'][R0()*5|0];g.fillRect(x-15,82,30,60);g.fillStyle='#2b211b';g.beginPath();g.arc(x,70,11,0,7);g.fill();g.fillStyle='#dcb08d';g.beginPath();g.arc(x,74,8,0,7);g.fill()}}))};
+class Geo{constructor(){this.p=[];this.c=[];this.l=[];this.u=[];this.i=[]}
+ v(p,c,l,u=0,v=0){this.p.push(p[0],p[1],p[2]);this.c.push(c[0],c[1],c[2]);this.l.push(l);this.u.push(u,v);return this.p.length/3-1}
+ q(a,b,c,d,col,l,uv=[0,0,1,1],l2=l){const i=this.v(a,col,l,uv[0],uv[1]);this.v(b,col,l,uv[2],uv[1]);this.v(c,col,l2,uv[2],uv[3]);this.v(d,col,l2,uv[0],uv[3]);this.i.push(i,i+1,i+2,i,i+2,i+3)}
+ hex(P,col,l,uvs){const s=(k)=>[col[0]*k,col[1]*k,col[2]*k];// P: 0-3 底(前左,前右,後右,後左) 4-7 頂
+  const f=(a,b,c,d,k,uv)=>this.q(P[a],P[b],P[c],P[d],s(k),l,uv);f(4,5,6,7,1);f(0,1,5,4,.72,uvs&&uvs[0]);f(3,2,6,7,.72,uvs&&uvs[0]);f(3,0,4,7,.86,uvs&&uvs[1]);f(1,2,6,5,.86,uvs&&uvs[1]);f(0,1,2,3,.5)}
+ tb(s0,s1,x0,x1,y0,y1,col,l,uvs){this.hex([W(s1,x0,y0),W(s1,x1,y0),W(s0,x1,y0),W(s0,x0,y0),W(s1,x0,y1),W(s1,x1,y1),W(s0,x1,y1),W(s0,x0,y1)],col,l,uvs)}
+ box(x0,x1,y0,y1,z0,z1,col,l,uvs){this.hex([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],col,l,uvs)}
+ // 沿軌道掃出斷面 pts:[x,y,v] ; lf(s,x,y) 給燈光
+ sw(pts,s0,s1,st,col,lf,su=8){const n=Math.max(1,Math.ceil((s1-s0)/st)),m=pts.length;let b=this.p.length/3;for(let i=0;i<=n;i++){const s=s0+(s1-s0)*i/n;for(const q of pts)this.v(W(s,q[0],q[1]),q[3]||col,lf(s,q[0],q[1]),su>0?s/su:q[2],su>0?q[2]:-s/su)}
+  for(let i=0;i<n;i++)for(let j=0;j<m-1;j++){const a=b+i*m+j;this.i.push(a,a+1,a+m+1,a,a+m+1,a+m)}}
+ mesh(m,par){if(!this.i.length)return null;const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('col',new T.Float32BufferAttribute(this.c,3));g.setAttribute('lit',new T.Float32BufferAttribute(this.l,1));g.setAttribute('uv',new T.Float32BufferAttribute(this.u,2));g.setIndex(this.i);const o=new T.Mesh(g,m);if(par)par.add(o);return o}}
+const C={ye:[1,.8,.06],stl:[.42,.46,.44],col:[.40,.47,.44],rail:[.62,.6,.57],wh:[1,1,1],pf:[.62,.6,.56],or:[1,.52,.02],dk:[.13,.13,.14],tac:[.95,.72,.05]};
+
+/* 站名標、標誌 */
+const signs={};
+function signMat(st){return signs[st.code]||(signs[st.code]=mat(tex(512,256,(g,w,h)=>{g.fillStyle='#fbfaf5';g.fillRect(0,0,w,h);g.fillStyle=D.c;g.fillRect(0,196,w,34);g.textAlign='center';g.fillStyle='#1d1a16';
+ let f=92;const F='px "Zen Kaku Gothic New","Noto Sans TC",sans-serif';do{f-=4;g.font='900 '+f+F}while(g.measureText(st.k).width>w-130&&f>30);g.fillText(st.k,w/2+36,96);f=30;do{f-=2;g.font='700 '+f+F}while(g.measureText(st.h).width>w-40&&f>14);g.fillText(st.h,w/2,142);g.font='500 26'+F;g.fillText(st.r,w/2,176);
+ g.fillStyle=D.c;g.beginPath();g.arc(50,50,38,0,7);g.fill();g.fillStyle='#fff';g.font='900 26px sans-serif';g.fillText(st.code.slice(0,-2),50,46);g.font='900 30px sans-serif';g.fillText(st.code.slice(-2),50,74)},false)))}
+const nums={};
+function numMat(v,bg='#ffd21f',fg='#111'){const k=v+bg;return nums[k]||(nums[k]=mat(tex(128,128,(g)=>{g.fillStyle=bg;g.fillRect(0,0,128,128);g.strokeStyle=fg;g.lineWidth=7;g.strokeRect(6,6,116,116);g.fillStyle=fg;g.textAlign='center';g.font='900 78px sans-serif';g.fillText(v,64,92)},false)))}
+const board=(par,m,s,x0,x1,y0,y1,l)=>{const g=new Geo;g.q(W(s,x0,y0),W(s,x1,y0),W(s,x1,y1),W(s,x0,y1),C.wh,l);return g.mesh(m,par)};
+
+/* ───────── 5. 分段建造場景（隧道／車站／高架） ───────── */
+const world=new T.Group;scene.add(world);let pieces=[];
+const SX0=-5.1,SX1=8.7;let TX0=-2.3,TX1=5.9,TY=4.2,SY=4.5;
+const doorS=(S)=>{const a=[];for(let c=0;c<NC;c++)for(const d of DR)a.push(S-c*CAR-d);return a};
+const RC=[1.8,1.9,5.1],rx=y=>Math.sqrt(RC[2]**2-(y-RC[1])**2);
+function plan(){
+ for(const p of pieces)drop(p);pieces=[];if(D.big){TX0=-2.5;TX1=6.1;TY=4.9;SY=5}else{TX0=-2.3;TX1=5.9;TY=4.2;SY=4.5}let s=0;
+ const go=b=>{while(s<b-.5){const o=L.out.find(o=>o[0]<=s+.5&&o[1]>s+.5);let e=o?Math.min(b,o[1]):b;if(!o)for(const q of L.out)if(q[0]>s+.5)e=Math.min(e,q[0]);if(e-s>150)e=s+100;pieces.push({a:s,b:e,t:o?'out':'tun'});s=e}};
+ L.stop.forEach((S,i)=>{go(S-TL-12);pieces.push({a:s,b:S+8,t:'st',i});s=S+8});go(L.end);
+ pieces.forEach(p=>p.sh=p.t==='tun'&&!D.t&&!outNear(p.a-30,p.b+30));pieces.forEach((p,i)=>{const q=pieces[i-1],n=pieces[i+1];p.r0=p.sh&&q&&!q.sh&&q.t==='tun';p.r1=p.sh&&n&&!n.sh&&n.t==='tun'});
+}
+function drop(p){if(p.g){world.remove(p.g);p.g.traverse(o=>o.geometry&&o.geometry.dispose());p.g=null}}
+function build(p){
+ const ox=OX,oz=OZ;OX=OZ=0;const o0=at(p.a),px=o0.x,pz=o0.z;p.o=[px,pz];OX=px;OZ=pz;
+ const g=p.g=new T.Group,pl=new Geo,wa=new Geo,fl=new Geo,ti=new Geo,{a,b}=p,open=p.t==='out'||(p.t==='st'&&inOut((a+b)/2)),sh=p.sh,F0=sh?-2.75:TX0,F1=sh?6.35:TX1,R=rng(a|0);
+ const lampL=s=>{const m=((s%12)+12)%12-6;return Math.exp(-m*m/7)};
+ const lf=open?()=>.5:p.t==='st'?()=>.62:(s,x,y)=>.045+.62*lampL(s)*(x<0||x>4?1:.35)*(y>1?1:.45);
+ const x0=TX0,x1=TX1,ty=p.t==='st'?SY:TY,ring=s=>{for(const q of[[SX0,TX0,-.4,7.2],[TX1,SX1,-.4,7.2],[TX0,TX1,TY,7.2]])wa.q(W(s,q[0],q[2]),W(s,q[1],q[2]),W(s,q[1],q[3]),W(s,q[0],q[3]),C.wh,.35,[0,0,.4,1])};
+ // 道床、鋼軌、第三軌
+ fl.sw([[F0,-.38,(F0+2.3)/8.2],[F1,-.38,(F1+2.3)/8.2]],a,b,5,open?[.8,.8,.85]:C.wh,(s)=>open?.42:p.t==='st'?.3:.05+.12*lampL(s),-4);
+ for(const cx of[0,3.6])for(const r of[-.72,.72])pl.sw([[cx+r-.04,-.3,0],[cx+r-.035,0,0],[cx+r+.035,0,0],[cx+r+.04,-.3,0]],a,b,5,C.rail,()=>open?.6:p.t==='st'?.5:.16);
+ if(D.r3)for(const x of[1.2,2.4])pl.sw([[x-.09,.08,0],[x-.09,.26,0],[x+.09,.26,0],[x+.09,.08,0]],a,b,5,[.55,.4,.25],()=>open?.45:.2);
+ const lamp=(s,x,y)=>pl.tb(s-.6,s+.6,x-.05,x+.05,y,y+.12,[1,.97,.86],2.6),cb=(x,y)=>pl.sw([[x-.03,y,0],[x,y+.06,0],[x+.03,y,0]],a,b,4,[.2,.2,.21],(s)=>.12+.3*lampL(s));
+ if(p.t==='tun'){
+  if(sh){const pts=[];for(let i=0;i<=16;i++){const th=lerp(Math.PI+Math.asin(2.3/5.1),-Math.asin(2.3/5.1),i/16);pts.push([RC[0]+Math.cos(th)*RC[2],RC[1]+Math.sin(th)*RC[2],i*.25])}wa.sw(pts,a,b,2,[1.02,1.05,1.06],lf,6);if(p.r0)ring(a);if(p.r1)ring(b)}
+  else wa.sw([[x0,-.4,0],[x0,1,.3],[x0,2.6,.65],[x0,ty,1],[1.8,ty,1.8],[x1,ty,2.6],[x1,2.6,2.95],[x1,1,3.3],[x1,-.4,3.6]],a,b,2,C.wh,lf);
+  const wx=y=>sh?rx(y):(x1-x0)/2;for(const y of[1.5,1.68,1.86,2.04])for(const e of[-1,1])cb((sh?1.8:(x0+x1)/2)+e*(wx(y)-.06),y);
+  for(let s=Math.ceil(a/12)*12-6;s<b;s+=12)if(s>=a)for(const e of[-1,1])lamp(s,(sh?1.8:(x0+x1)/2)+e*(wx(3.3)-.1),3.2);
+ }
+ if(!open&&D.t){for(let s=Math.ceil(a/2.5)*2.5;s<b;s+=2.5){const l=p.t==='st'?.5:.06+.28*lampL(s);
+  pl.tb(s-.13,s+.13,1.68,1.72,-.38,ty,C.col,l);pl.tb(s-.13,s+.13,1.88,1.92,-.38,ty,C.col,l);pl.tb(s-.02,s+.02,1.72,1.88,-.38,ty,C.col,l*.7)}
+  pl.sw([[1.6,ty-.3,0],[1.6,ty,0],[2,ty,0],[2,ty-.3,0],[1.6,ty-.3,0]],a,b,5,C.col,()=>p.t==='st'?.45:.1)}
+ if(!D.r3){for(const cx of[0,3.6]){pl.sw(open?[[cx-.02,5.05,0],[cx+.02,5.05,0]]:[[cx-.05,TY-.32,0],[cx+.05,TY-.32,0],[cx+.05,TY-.2,0],[cx-.05,TY-.2,0]],a,b,5,open?[.1,.1,.12]:[.6,.62,.64],()=>open?.4:p.t==='st'?.45:.2);if(!open)for(let s=Math.ceil(a/6)*6;s<b;s+=6)pl.tb(s-.04,s+.04,cx-.04,cx+.04,TY-.2,sh?6.7:ty,[.4,.42,.44],.25)}
+  if(open)for(let s=Math.ceil(a/45)*45;s<b;s+=45){for(const x of[-2.75,6.35])if(p.t==='out')pl.tb(s-.12,s+.12,x-.12,x+.12,-.4,6.6,[.5,.52,.55],.55);if(p.t==='out')pl.tb(s-.1,s+.1,-2.8,6.4,6.2,6.4,[.5,.52,.55],.55);for(const cx of[0,3.6])if(p.t==='out')pl.tb(s-.03,s+.03,cx-.03,cx+.03,5.05,6.2,[.3,.3,.32],.5)}}
+ if(p.t==='st'){const S=L.stop[p.i],st=L.st[p.i];
+  for(const sd of[-1,1]){const X=x=>sd<0?x:3.6-x,pw=[X(-1.42),X(SX0)];
+   pl.sw([[X(-1.42),-.38,0,[.35,.35,.34]],[X(-1.42),1,0,[.35,.35,.34]]],a,b,6,C.pf,()=>.5);
+   pl.sw([[X(-1.42),1,0],[X(SX0),1,0]],a,b,6,C.pf,()=>.68);
+   pl.sw([[X(-1.95),1.012,0],[X(-2.3),1.012,0]],a,b,6,C.tac,()=>.75);
+   if(!open){ti.sw([[X(SX0),1,0],[X(SX0),SY,1.75]],a,b,6,D.rgb.map(c=>.86+.16*c),()=>.72,2);
+    pl.sw([[X(SX0+.02),2.95,0],[X(SX0+.02),3.2,0]],a,b,6,D.rgb,()=>.85)}
+   for(const e of[a,b])pl.q(W(e,X(-1.42),-.4),W(e,X(SX0),-.4),W(e,X(SX0),1),W(e,X(-1.42),1),[.42,.42,.4],.45);
+   if(open)pl.sw([[X(SX0),1,0],[X(SX0),2.1,0]],a,b,6,[.75,.78,.8],()=>.6);
+   // 月台門（固定面板）
+   const ds=doorS(S).sort((x,y)=>x-y);let s=S-TL-1;for(const d of[...ds,S+2.4]){const e=d===S+2.4?S+1.5:d-.95;if(e>s){pl.tb(s,e,Math.min(X(-1.62),X(-1.5)),Math.max(X(-1.62),X(-1.5)),1,2.25,[.86,.87,.86],.62);pl.tb(s+.12,e-.12,Math.min(X(-1.49),X(-1.63)),Math.max(X(-1.49),X(-1.63)),1.5,2.12,[.33,.44,.48],.6);pl.tb(s,e,Math.min(X(-1.48),X(-1.64)),Math.max(X(-1.48),X(-1.64)),1.28,1.38,D.rgb,.7)}s=d+.95;
+     if(sd>0&&d<S+2)pl.tb(d-.95,d+.95,Math.min(X(-1.6),X(-1.53)),Math.max(X(-1.6),X(-1.53)),1,2.25,[.7,.75,.76],.55)}
+   // 站名標、廣告、自動販賣機、長椅
+   const sm=signMat(st),sg=new Geo,yy=open?2.2:1.75;for(let q=S-TL+4;q<S+4;q+=20){const xx=X(SX0+.06),A=W(q-1.5,xx,yy),B=W(q+1.5,xx,yy),D=W(q+1.5,xx,yy+1.5),E=W(q-1.5,xx,yy+1.5);sd<0?sg.q(A,B,D,E,C.wh,1.1,[0,0,1,1]):sg.q(B,A,E,D,C.wh,1.1,[0,0,1,1]);
+    if(!open){const h=[[.9,.25,.3],[.2,.5,.8],[.95,.75,.3],[.3,.65,.5],[.75,.4,.7]];for(const e of[5,8.2]){const c=h[R()*5|0],c2=h[R()*5|0];const bx=(a0,a1,y0,y1,cc,l,k)=>pl.tb(q+a0,q+a1,Math.min(xx,xx-sd*k),Math.max(xx,xx-sd*k),y0,y1,cc,l);bx(e,e+2.6,1.7,2.85,[.95,.93,.88],1,.03);bx(e+.12,e+2.48,1.8,2.75,c,.9,.05);bx(e+.4+R(),e+1.5+R()*.6,1.95,2.6,c2,1,.06)}
+     bx2(q+12.4,q+13.5,.75,1,2.85,R()<.5?[.85,.12,.12]:[.15,.35,.8],.7);bx2(q+12.5,q+13.4,.77,1.9,2.65,[.95,.97,1],1.5);bx2(q+15,q+18,.5,1.38,1.46,[.55,.38,.2],.7);}
+    function bx2(s0,s1,dep,y0,y1,c,l){const u=X(SX0),v=X(SX0+dep);pl.tb(s0,s1,Math.min(u,v),Math.max(u,v),y0,y1,c,l)}}
+   sg.mesh(sm,g);
+   if(!open)for(let q=a+3;q<b-2;q+=5)for(const lx of[-2.7,-4.1])pl.tb(q,q+3.6,X(lx)-.07,X(lx)+.07,SY-.12,SY-.04,[1,.99,.95],2.4);
+  }
+  if(!open){wa.sw([[SX0,SY,0],[1.8,SY,1.6],[SX1,SY,3.2]],a,b,6,[1.15,1.15,1.12],()=>.42);
+   ring(a);ring(b);
+  }else if(ln!=='G'){for(const sd of[-1,1]){const X=x=>sd<0?x:3.6-x;pl.sw([[X(-1.55),4.25,0],[X(-3.4),4.5,0],[X(-5.6),4.7,0]],a+4,b-4,6,[.72,.75,.78],()=>.62);pl.sw([[X(-1.55),4.05,0],[X(-1.55),4.3,0]],a+4,b-4,6,D.rgb,()=>.8);
+    for(let q=a+8;q<b-6;q+=10){const u=X(-3.55),v=X(-3.75);pl.tb(q-.1,q+.1,Math.min(u,v),Math.max(u,v),1,4.5,[.8,.82,.84],.6);const c=X(-2.8);pl.tb(q+2,q+6.5,c-.07,c+.07,4.2,4.28,[1,.98,.92],2.4)}}
+  }else for(let q=a+2;q<b;q+=6){ // 白色拱形屋頂
+   let pv=null;for(let k=0;k<=14;k++){const t=Math.PI*k/14,x=1.8-Math.cos(t)*7.4,y=1+Math.sin(t)*(5.6-.9*Math.abs(Math.sin(2*t)));if(pv){const n=[x-pv[0],y-pv[1]];pl.q(W(q,pv[0],pv[1]),W(q+.7,pv[0],pv[1]),W(q+.7,x,y),W(q,x,y),[.96,.97,1],.95);pl.q(W(q,pv[0],pv[1]),W(q,x,y),W(q,x*.97+.05,y-.3),W(q,pv[0]*.97+.05,pv[1]-.3),[.8,.83,.88],.8);
+     if(k>3&&k<12)pl.q(W(q+.7,pv[0],pv[1]),W(q+6,pv[0],pv[1]),W(q+6,x,y),W(q+.7,x,y),[.62,.68,.78],.55)}pv=[x,y]}
+   for(const x of[-3.2,6.8])pl.tb(q+1.5,q+5,x-.07,x+.07,4.75,4.83,[1,.98,.92],2.4)}
+  // 停車位置標、出發號誌
+  board(g,numMat(String(NC)),S+2.2,-2.35,-1.85,2.5,3,1.2);pl.tb(S+2.22,S+2.26,-2.35,-1.85,2.5,3,[.1,.1,.1],.5);
+  pl.tb(S+3.4,S+3.6,-2.05,-1.45,3.05,4,[.05,.05,.05],.6);
+ }
+ if(open){
+  const [oA,oB]=L.out.find(o=>(a+b)/2>=o[0]&&(a+b)/2<=o[1]);
+  pl.sw([[-2.9,-2,0],[-2.9,.7,0],[-2.6,.7,0],[-2.6,-.42,0],[-2.3,-.42,0]],a,b,5,[.56,.57,.6],()=>p.t==='st'?0.3:.5);pl.sw([[5.9,-.42,0],[6.2,-.42,0],[6.2,.7,0],[6.5,.7,0],[6.5,-2,0]],a,b,5,[.56,.57,.6],()=>p.t==='st'?.3:.5);
+  const ci=new Geo;for(const sd of[-1,1])for(let q=a;q<b;q+=13+R()*7)for(let ln=0;ln<3;ln++){const w=10+R()*9,dp=10+R()*12,x=1.8+sd*(15+ln*27+R()*6),h=(ln+1)*(7+R()*15)-4,e=Math.min(q+w,oB-.5);if(q<oA||e-q<4)continue;const x2=x+sd*dp;const u=R()*3|0;
+    ci.tb(q,e,Math.min(x,x2),Math.max(x,x2),-10,h,[.8+R()*.4,.8+R()*.35,.9+R()*.3],.72,[[u/9,0,u/9+dp/22,(h+10)/50],[u/9,0,u/9+w/22,(h+10)/50]]);
+    if(ln===0&&R()<.6){const c=[[1,.2,.3],[.2,.8,1],[1,.6,.1],[.6,.3,1],[.2,1,.6]][R()*5|0],m=Math.max(1,h-6);pl.tb(q+1,Math.min(e-1,q+7),x-sd*.3-.1,x-sd*.3+.1,m,m+3.6,c,1.5);pl.tb(q+1.5,Math.min(e-1.5,q+5),x-sd*.45-.05,x-sd*.45+.05,m+1,m+2,[1,1,1],1.6)}}
+  pl.q(W(a,-130,-10),W(a,134,-10),W(b,134,-10),W(b,-130,-10),[.2,.2,.24],.5);ci.mesh(M.city,g);
+  for(const [po,pe] of[[oA,a],[oB,b]])if(po>1&&po<L.end-1&&Math.abs(po-pe)<1){for(const q of[[-130,TX0,-10,9],[TX1,134,-10,9],[TX0,TX1,TY,9],[TX0,TX1,-10,-.38]])wa.q(W(po,q[0],q[2]),W(po,q[1],q[2]),W(po,q[1],q[3]),W(po,q[0],q[3]),[.9,.88,.86],.5,[q[0]/8,q[2]/5,q[1]/8,q[3]/5]);
+   const ci2=new Geo;for(let x=-120;x<125;x+=17){const h=14+R()*34;ci2.q(W(po,x,9),W(po,x+15,9),W(po,x+15,h),W(po,x,h),[.9,.9,1],.7,[0,0,.7,h/50])}ci2.mesh(M.city,g)}
+ }
+ // 速限標、止擋
+ for(const z of L.zones)if(z.t==='curve'&&z.a>=a&&z.a<b)board(g,numMat(z.v),z.a,-2.15,-1.6,2.3,2.85,1);
+ if(b>=L.end-1){pl.tb(L.end-3,L.end-2.4,-1.3,1.3,-.3,1.3,[.8,.15,.1],.6);pl.tb(L.end-3.05,L.end-2.9,-1.3,1.3,.6,.9,C.wh,.8);if(!open)wa.q(W(L.end-1,TX0,-.4),W(L.end-1,TX1,-.4),W(L.end-1,TX1,TY),W(L.end-1,TX0,TY),C.wh,.25)}
+ if(a<=0&&!open)wa.q(W(0,TX0,-.4),W(0,TX1,-.4),W(0,TX1,TY),W(0,TX0,TY),C.wh,.1);
+ pl.mesh(M.plain,g);wa.mesh(M.wall,g);fl.mesh(M.floor,g);ti.mesh(M.tile,g);world.add(g);OX=ox;OZ=oz;g.position.set(px-OX,0,pz-OZ);
+}
+function stream(s,all){let n=0;for(const p of pieces){if(!p.g&&(p.b<s-900||p.a>s+900))continue;const near=p.b>s-TL-90&&p.a<s+(outNear(s-50,s+400)?520:400);if(near&&!p.g){if(all||n<1){build(p);n++}}else if(!near&&p.g&&(p.b<s-TL-170||p.a>s+620))drop(p)}}
+
+function rebase(s){OX=OZ=0;const o=at(s);const x=o.x,z=o.z;OX=x;OZ=z;for(const p of pieces)if(p.g)p.g.position.set(p.o[0]-OX,0,p.o[1]-OZ)}
+/* 天空 */
+const sky=new T.Mesh(new T.SphereGeometry(700,24,14),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,vertexShader:'varying float y;void main(){y=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying float y;void main(){float t=clamp(y*2.2+.1,0.,1.);vec3 a=vec3(1.,.55,.28),b=vec3(.62,.36,.5),c=vec3(.13,.17,.38);gl_FragColor=vec4(t<.35?mix(a,b,t/.35):mix(b,c,(t-.35)/.65),1.);}'}));
+sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
+
+/* ───────── 6. 電車模型 ───────── */
+const css=c=>`rgb(${c.map(v=>Math.min(255,v*255|0))})`;
+const faceMk=()=>mat(tex(512,640,(g,w,h)=>{const full=ln==='G'||D.body!==SV;g.fillStyle=css(D.body.map(c=>full?c:c*1.25));g.fillRect(0,0,w,h);g.fillStyle=css(D.roof);g.fillRect(0,0,w,40);
+ const rr=(x,y,a,b,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+a,y,x+a,y+b,r);g.arcTo(x+a,y+b,x,y+b,r);g.arcTo(x,y+b,x,y,r);g.arcTo(x,y,x+a,y,r);g.fill()};
+ if(full){g.fillStyle='#14181b';rr(26,84,186,250,22);rr(300,84,186,250,22);g.fillStyle=css(D.body);g.fillRect(222,64,68,530);g.fillStyle='#14181b';rr(230,90,52,180,10);g.strokeStyle='#0004';g.lineWidth=4;g.strokeRect(222,64,68,530)}
+ else{g.fillStyle='#101417';rr(18,50,w-36,ln==='JY'?330:300,30);g.fillStyle='#1d2529';rr(40,96,270,210,16);rr(330,96,142,230,14);g.strokeStyle='#3a4348';g.lineWidth=3;g.strokeRect(326,92,150,280)}
+ if(D.band){g.fillStyle=css(D.band);if(ln==='JY'){for(let y=0;y<9;y++)for(let x=0;x<22;x++){const q=(11-y)*1.05;g.beginPath();g.arc(20+x*22.5+(y%2)*11,392+y*20,Math.max(1.5,q),0,7);g.fill()}}else if(full){g.fillRect(0,372,w,16);g.fillRect(0,496,w,16)}else{g.fillRect(0,366,w,26);g.fillRect(0,500,w,54)}}
+ g.fillStyle='#ffffff16';g.beginPath();g.moveTo(60,310);g.lineTo(130,90);g.lineTo(180,90);g.lineTo(110,310);g.fill();g.fillStyle='#000';rr(130,54,252,34,5);g.fillStyle='#ffa51f';let f=30;do g.font='900 '+(--f)+'px "Zen Kaku Gothic New",sans-serif';while(g.measureText(D.ja).width>230);g.textAlign='center';g.fillText(D.ja,256,81);
+ g.fillStyle='#e9e9e6';rr(40,408,150,66,33);rr(322,408,150,66,33);g.fillStyle='#4a4f52';g.fillRect(0,600,w,40)},false));let faceMat=null;
+const sph=new T.SphereGeometry(1,8,6);
+const glow=tex(64,64,(g)=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(.2,'#ffeec4aa');q.addColorStop(1,'#ffcc8800');g.fillStyle=q;g.fillRect(0,0,64,64)},false);
+function makeTrain(){const cars=[],X=D.big?1.36:1.27,B=D.body,bl=D.body===SV?.62:.7,H=CAR/2,RF=D.roof;
+ for(let c=0;c<NC;c++){const g=new T.Group,b=new Geo,w=new Geo,h=H-.18;g.scale.y=D.big?1.07:1;
+  for(const s of[-1,1]){const x=s*X,n=s*(X+.006),st=(y0,y1,col,l)=>b.q([n,y0,-h],[n,y0,h],[n,y1,h],[n,y1,-h],col,l);
+   b.q([x,.9,-h],[x,.9,h],[x,2.95,h],[x,2.95,-h],B,bl);st(.9,1.02,[.6,.6,.58],.4);
+   b.q([x,2.95,-h],[x,2.95,h],[s*(X-.17),3.3,h],[s*(X-.17),3.3,-h],RF,.42);b.q([s*(X-.17),3.3,-h],[s*(X-.17),3.3,h],[0,3.48,h],[0,3.48,-h],RF.map(v=>v*.85),.38);
+   if(ln==='G')st(2.72,2.78,[.55,.3,.1],.42);else if(D.band){if(ln==='JY')st(2.72,2.9,D.band,.7);else if(B===SV){st(2.74,2.9,D.band,.7);st(1.38,1.6,D.band,.7)}else{st(2.8,2.88,D.band,.7);st(1.3,1.42,D.band,.7)}}
+   const ds=DR.map(d=>d-H);for(const z of ds)w.q([n,1.02,z-.65],[n,1.02,z+.65],[n,2.7,z+.65],[n,2.7,z-.65],C.wh,1.15,[.1,.0,.3,1]);
+   let e=-h+.25;for(const z of[...ds,h+.6]){const a0=e+.12,a1=Math.min(h-.35,z-.65-.25);if(a1-a0>.5&&!(c===0&&a0<-H+1.6&&a1<-H+2))w.q([n*1.001,1.75,c===0&&a0<-H+1?a0+.9:a0],[n*1.001,1.75,a1],[n*1.001,2.6,a1],[n*1.001,2.6,c===0&&a0<-H+1?a0+.9:a0],C.wh,1.1,[(a0+H)/16,.2,(a1+H)/16,1]);e=z+.65+.15}}
+  for(const e of[-h,h])b.q([-X,.9,e],[X,.9,e],[X,3,e],[-X,3,e],B.map(v=>v*.7),.35),b.q([-X,3,e],[X,3,e],[.6,3.4,e],[-.6,3.4,e],RF.map(v=>v*.7),.3);
+  b.box(-1.05,1.05,.45,.92,-h+.8,h-.8,[.24,.25,.26],.3);for(const z of[-H+2.8,H-2.8]){b.box(-1,1,.1,.55,z-1.4,z+1.4,[.16,.16,.17],.3);for(const q of[-.8,.8])for(const s of[-.78,.78])b.box(s-.07,s+.07,.0,.72,z+q-.36,z+q+.36,[.4,.38,.36],.35)}
+  if(!D.r3&&c%3===1){b.box(-.7,.7,4.1,4.16,-.12,.12,[.2,.2,.22],.4);b.box(-.04,.04,3.45,4.12,-.5,-.4,[.3,.3,.32],.4)}else b.box(-.75,.75,3.4,3.66,-2.4,2.4,RF.map(v=>v*.9),.4);
+  b.mesh(M.plain,g);w.mesh(M.win,g);
+  // 門扇（可滑動）
+  g.dr=[];const dc=D.door||(B===SV?B:B.map(v=>v*.98));for(const k of[-1,1]){const d=new Geo;for(const s of[-1,1])for(const z0 of DR){const z=z0-H,x=s*(X+.02),a=k<0?z-.65:z,e=k<0?z:z+.65,f=(o,y0,y1,p,q,col,l)=>d.q([x+s*o,y0,p],[x+s*o,y0,q],[x+s*o,y1,q],[x+s*o,y1,p],col,l);f(0,1.02,2.7,a,e,dc,.68);if(B===SV&&!D.door&&D.band)f(.004,1.38,1.6,a,e,D.band,.7);f(.006,1.7,2.55,a+.12,e-.12,[1,.93,.75],.95);f(.007,1.02,2.7,z-.012,z+.012,[.1,.1,.1],.3)}
+   const m=d.mesh(M.plain,g);m.k=k;g.dr.push(m)}
+  if(c===0||c===NC-1){const f=new Geo,e=c===0?-1:1,z=e*(h+.03);f.q([-X*e,.62,z],[X*e,.62,z],[X*e,3.42,z],[-X*e,3.42,z],C.wh,.8);f.mesh(faceMat,g);const l=new Geo;for(const x of[-.93,-.62,.62,.93])l.box(x-.1,x+.1,1.4,1.6,z-.03,z+.03,c===0?[1,.97,.85]:[1,.08,.05],c===0?3:1.8);l.mesh(M.plain,g);
+   if(c===0)for(const x of[-.78,.78]){const sp=new T.Sprite(new T.SpriteMaterial({map:glow,blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:.75}));sp.scale.setScalar(1.7);sp.position.set(x,1.5,z-.15);g.add(sp)}}
+  cars.push(g);scene.add(g)}
+ return cars}
+let mine=[],opp=[],trainOf='';
+function useTrain(){if(trainOf===ln)return;trainOf=ln;for(const g of[...mine,...opp]){scene.remove(g);g.traverse(o=>o.isMesh&&o.geometry.dispose())}for(const k in signs){signs[k].uniforms.map.value.dispose();delete signs[k]}if(faceMat)faceMat.uniforms.map.value.dispose();faceMat=faceMk();mine=makeTrain();opp=makeTrain()}
+const f1={},f2={};
+function setTrain(cars,s,x,sg){cars.forEach((g,i)=>{const m=s-sg*(i*CAR+CAR/2),q=CAR*.32;at(m+q*sg,f1);at(m-q*sg,f2);const dx=f1.x-f2.x,dz=f1.z-f2.z,h=Math.atan2(dx,-dz),fh=at(m).h;g.position.set((f1.x+f2.x)/2+Math.cos(fh)*x,(f1.y+f2.y)/2,(f1.z+f2.z)/2+Math.sin(fh)*x);g.rotation.set(0,-h,0)})}
+function setDoors(cars,o){for(const g of cars)for(const m of g.dr)m.position.z=m.k*.6*o}
+
+/* 乘客與月台門（目前服務的車站） */
+const folk=[];
+for(let k=0;k<9;k++){const r=rng(k*31+4),g=new Geo,cl=[[.16,.18,.26],[.5,.5,.52],[.62,.2,.22],[.2,.36,.5],[.75,.68,.55],[.12,.12,.13],[.3,.42,.3],[.85,.85,.83]][r()*8|0],lg=[[.12,.13,.17],[.25,.25,.28],[.3,.24,.18]][r()*3|0],sk=[.92,.72,.57],hr=[[.08,.06,.05],[.22,.13,.08],[.35,.33,.32]][r()*3|0],H=.94+r()*.12;
+ const lt=(x,y0,y1,a,b,c,d,col)=>{const P=[];for(const[y,w,e]of[[y0,a,b],[y1,c,d]])P.push([x-w,y*H,-e],[x+w,y*H,-e],[x+w,y*H,e],[x-w,y*H,e]);g.hex(P,col,.7)};
+ lt(-.09,0,.82,.06,.08,.08,.1,lg);lt(.09,0,.82,.06,.08,.08,.1,lg);lt(0,.78,1.42,.18,.11,.21,.12,cl);lt(-.26,.75,1.4,.04,.05,.055,.07,cl);lt(.26,.75,1.4,.04,.05,.055,.07,cl);lt(0,1.4,1.48,.05,.05,.05,.05,sk);
+ const hd=(rx,ry,cy,cz,col)=>{const p=sph.attributes.position,ix=sph.index.array,b=g.p.length/3;for(let i=0;i<p.count;i++)g.v([p.getX(i)*rx,cy*H+p.getY(i)*ry,cz+p.getZ(i)*rx],col.map(c=>c*(.8+.2*p.getY(i))),.75);for(const i of ix)g.i.push(b+i)};
+ hd(.1,.125,1.6,0,sk);hd(.112,.115,1.645,.022,hr);if(r()<.5)lt(.33,.55,.85,.05,.14,.05,.14,[.3,.2,.14]);else lt(0,.95,1.36,.14,.09,.14,.08,r()<.5?[.2,.25,.3]:[.7,.3,.2]);
+ const m=g.mesh(M.plain);folk.push(m.geometry)}
+const actors=new T.Group;scene.add(actors);let ppl=[],psd=[],actI=-1;
+const pg=new Geo;pg.box(-.05,.05,0,1.22,-.47,.47,[.8,.84,.85],.62);pg.box(-.06,.06,.45,1.05,-.36,.36,[.4,.52,.56],.6);const pgm=pg.mesh(M.plain).geometry;
+const sigG=[0,1].map(k=>{const g=new Geo;g.box(-.13,.13,-.13,.13,-.02,.02,k?[.15,1,.45]:[1,.12,.08],2.2);return g.mesh(M.plain).geometry});let sig=null;
+function setActors(i){if(i===actI)return;actI=i;actors.clear();ppl=[];psd=[];const S=L.stop[i];rebase(S);const R=Math.random,h=at(S).h;
+ const put=(m,s,x,y)=>{const p=W(s,x,y);m.position.set(p[0],p[1],p[2])};
+ for(const d of doorS(S)){for(const k of[-1,1]){const m=new T.Mesh(pgm,M.plain);m.rotation.y=-h;m.k=k;m.d=d;psd.push(m);actors.add(m);put(m,d+k*.47,-1.56,1)}
+  const n=NC*DR.length>24?(R()<.75?1:2):1+(R()*2.4|0);for(let j=0;j<n;j++)person(d+(j%2?.35:-.35)+R()*.2,-2.7-(j>>1)*.6-R()*.3,d,1);if(R()<(NC*DR.length>24?.4:.75))person(d,-.4,d,2)}
+ for(let j=0;j<9;j++)person(S-6-R()*(TL-10),7.1+R()*1,0,0);
+ function person(s,x,d,role){const m=new T.Mesh(folk[R()*folk.length|0],M.plain);m.rotation.y=-h+(role===1?-Math.PI/2:x>3?Math.PI/2:R()*6);m.o={s,x,d,role,t:R()*4,s0:s,x0:x};m.visible=role!==2;put(m,s,x,1);ppl.push(m);actors.add(m)}
+ sig=new T.Mesh(sigG[0],M.plain);sig.rotation.y=-h;put(sig,S+3.3,-1.75,3.55);actors.add(sig);
+}
+function moveActors(dt,o){if(actI<0)return;const h=at(L.stop[actI]).h;for(const m of psd){const p=W(m.d+m.k*(.47+.9*o),-1.56,1);m.position.set(p[0],p[1],p[2])}
+ if(G.phase!=='board'&&o<.5)return;const tt=G.boardT;for(const m of ppl){const q=m.o;if(q.role===2){const u=tt-1-q.t*.5;if(u>0){m.visible=true;const x=Math.max(-3.9,-.4-u*1.2);const e=x<=-3.9?(u-2.9)*1.2:0;q.x=x;q.s=q.d+e*(q.t>2?1:-1);if(e>9)m.visible=false;m.rotation.y=-h+(e?(q.t>2?0:Math.PI):Math.PI/2)}}
+  else if(q.role===1){const u=tt-3-q.t*.7;if(u>0&&m.visible){q.x=Math.min(-.3,q.x0+u*1.15);q.s=lerp(q.s0,q.d+(q.s0-q.d)*.6,clamp(u,0,1));if(q.x>=-.9)m.visible=false}}
+  else continue;const p=W(q.s,q.x,1+(calm?0:Math.abs(Math.sin(tt*7+q.t))*.03));m.position.set(p[0],p[1],p[2])}}
+
+/* ───────── 7. 音效（全部即時合成） ───────── */
+let AC=null,au={};
+function initAudio(){if(AC){AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)}catch(e){return}
+ const m=au.m=AC.createGain();m.gain.value=sound?.55:0;m.connect(AC.destination);const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);let y=0;for(let i=0;i<d.length;i++){y=.86*y+.14*(Math.random()*2-1);d[i]=y*3}
+ au.nb=nb;const loop=(f,ty,q)=>{const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain();s.buffer=nb;s.loop=true;b.type=ty;b.frequency.value=f;b.Q.value=q;g.gain.value=0;s.connect(b);b.connect(g);g.connect(m);s.start();return{b:b.frequency,g:g.gain}};
+ au.roll=loop(240,'lowpass',.6);au.air=loop(2600,'bandpass',.7);au.sq=loop(3100,'bandpass',14);
+ const osc=(t)=>{const o=AC.createOscillator(),g=AC.createGain(),b=AC.createBiquadFilter();b.type='lowpass';b.frequency.value=1500;o.type=t;g.gain.value=0;o.connect(b);b.connect(g);g.connect(m);o.start();return{f:o.frequency,g:g.gain}};au.m1=osc('sawtooth');au.m2=osc('triangle');au.hum=osc('sine');au.hum.f.value=100}
+function tone(f,t,d,v=.2,ty='sine'){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime+t;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.012);g.gain.exponentialRampToValueAtTime(.0008,n+d);o.connect(g);g.connect(au.m);o.start(n);o.stop(n+d+.05)}
+function burst(f,d,v,ty='bandpass'){if(!AC)return;const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain(),n=AC.currentTime;s.buffer=au.nb;b.type=ty;b.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);s.connect(b);b.connect(g);g.connect(au.m);s.start(n,Math.random());s.stop(n+d)}
+const sfx={horn(){for(const f of[370,466])tone(f,0,1.1,.2,'sawtooth')},door(){for(let i=0;i<3;i++){tone(1175,i*.36,.2,.13);tone(932,i*.36+.17,.24,.13)}setTimeout(()=>burst(900,.7,.35),250)},bell(){tone(1568,0,.7,.22,'triangle')},click(){burst(1800,.05,.25)},
+ melody(){const R=rng(ln.charCodeAt(0)*97+ln.length*5),sc=[587,659,740,880,988,1175,1319,1480];let q=2;(ln==='G'?[587,740,880,1109,988,740,880,1175,880,988,1175,1480]:Array.from({length:12},(_,i)=>i===11?1175:sc[q=clamp(q+[-2,-1,1,2,3][R()*5|0],0,7)])).forEach((f,i)=>{tone(f,i*.21,.9,.12,'triangle');if(i%4===0)tone(f/2,i*.21,1.2,.09)})}};
+function audioTick(){if(!AC)return;const n=AC.currentTime,v=Math.abs(G.v),run=G.mode==='run',set=(p,x,t=.08)=>p.setTargetAtTime(run?x:0,n,t);
+ set(au.roll.g,clamp(v/18,0,1)*.62);au.roll.b.setTargetAtTime(170+v*38,n,.1);const p=G.tr/.95+G.br*(v>1.5?.55:0);
+ const mk=.85+(ln.charCodeAt(0)*3+ln.length)%8*.05;au.m1.f.setTargetAtTime((v<2.2?220+v*18:v*46)*mk,n,.05);set(au.m1.g,.045*p*(v>.05?1:.15));au.m2.f.setTargetAtTime(v*92*mk+60,n,.05);set(au.m2.g,.075*p*clamp(v/3,0,1));
+ set(au.hum.g,.012);set(au.air.g,G.br>0&&v<4&&v>0?.05:0);set(au.sq.g,Math.abs(at(G.s).k)>.0055?clamp(v/14,0,1)*.05:0)}
+let voice=null;const findV=()=>{try{voice=speechSynthesis.getVoices().find(v=>/^ja/i.test(v.lang))||null}catch(e){}};findV();try{speechSynthesis.addEventListener('voiceschanged',findV)}catch(e){}
+function say(ja,zh,keep=6500,talk=true){$('s1').textContent=ja;$('s2').textContent=zh;$('sub').style.opacity=1;clearTimeout(say.t);say.t=setTimeout(()=>$('sub').style.opacity=0,keep);
+ if(talk&&sound&&voice)try{const u=new SpeechSynthesisUtterance(ja);u.voice=voice;u.lang='ja-JP';u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+
+/* ───────── 8. 遊戲流程 ───────── */
+const G={mode:'menu',s:0,v:0,a:0,tr:0,br:0,n:-7,phase:'board',door:0,doorT:0,boardT:0,clock:0,view:0,auto:false,cur:0,fin:0,seg:null,res:[],opp:null};
+window.metroGame=G;G.step=dt=>update(dt);G.info=()=>L;
+const tm=t=>{t=Math.round(t);return[t/3600|0,(t/60|0)%60,t%60].map(x=>String(x).padStart(2,'0')).join(':')};
+const T0=17*3600+30*60;
+function newSeg(){G.seg={atc:0,eb:0,jerk:0,calls:0,need:0,rev:0};G.prompts=[]}
+function start(){
+ L=makeLine(lvl,from,to);const A=L.A,B=L.B;useTrain();plan();actI=-1;$('app').style.setProperty('--or',D.c);
+ G.A=A;G.fin=B;G.cur=A;G.s=L.stop[A];G.v=G.a=G.tr=G.br=0;G.n=-7;G.phase='board';G.door=G.doorT=1;G.boardT=0;G.canClose=false;G.clock=T0;G.view=0;G.auto=false;G.used=false;G.res=[];G.atc=false;G.rev=false;G.opp=null;G.oppT=14;G.demoT=0;G.bk=G.pw=0;G.lim=0;G.mel=0;lastPh='';
+ const o=LV[lvl];G.tt=[];let t=T0+18;for(let i=A;i<=B;i++){const e={i};if(i>A){t+=Math.ceil(idealRun(L.stop[i-1],L.stop[i]))+o.slack;e.arr=t;t+=22}if(i<B)e.dep=i===A?T0+18:t;G.tt.push(e)}
+ newSeg();setActors(A);stream(G.s,true);G.mode='run';$('menu').hidden=$('dlg').hidden=true;$('hud').hidden=$('desk').hidden=false;$('card').hidden=true;$('park').hidden=true;
+ initAudio();sfx.melody();drawTT();setN(-7);resize();const e=L.st[B];const lpn=D.loop?(L.dir>0?'外回り':'内回り'):'';say(D.loop?`この電車は、${D.ja}${lpn}、${e.k}行きです。`:`この電車は、${D.ja}、${e.k}行きです。`,`${D.zh}${D.loop?(L.dir>0?'外圈':'內圈'):''}，本列車開往${e.z}。`);
+}
+const next=()=>L.st[G.cur+1];
+function setN(n,user){n=clamp(n,-8,4);if(user&&G.auto){G.auto=false;$('bA').classList.remove('act')}if(n!==G.n){if(user)sfx.click();if(n===-8&&G.v>1&&G.seg)G.seg.eb=1}G.n=n;$('knob').style.top=((n+8+.5)/13*100)+'%';$('lev').setAttribute('aria-valuenow',n);$('lev').setAttribute('aria-valuetext',NL[n+8])}
+const NL=['EB','B7','B6','B5','B4','B3','B2','B1','N','P1','P2','P3','P4'];
+$('lev').insertAdjacentHTML('beforeend',NL.map(x=>`<span>${x}</span>`).join('')+'<div id="slot"></div><div id="knob"></div>');
+const levS=[...$('lev').querySelectorAll('span')];
+function doorBtn(op){if(G.mode!=='run')return;
+ if(op){if(G.phase!=='stop')return;G.doorT=1;sfx.door();arrive()}
+ else{if(G.phase!=='board'||!G.canClose)return;G.doorT=0;G.phase='closing';sfx.door();say('ドアが閉まります。ご注意ください。','車門即將關閉，請注意。',3500)}}
+function prompt(txt,zh,ttl){G.prompts.push({txt,zh,t:ttl});G.seg.need++}
+function point(){const p=G.prompts&&G.prompts.shift();if(!p||G.mode!=='run')return;G.seg.calls++;$('call').textContent=p.txt+'！';$('hand').classList.add('on');$('call').classList.add('on');clearTimeout(point.t);point.t=setTimeout(()=>{$('hand').classList.remove('on');$('call').classList.remove('on')},1100);sfx.bell();
+ if(sound&&voice)try{const u=new SpeechSynthesisUtterance(p.txt);u.voice=voice;u.lang='ja-JP';u.rate=1.15;speechSynthesis.speak(u)}catch(e){}}
+function score(e,missed){const g=G.seg,o=LV[lvl],late=G.arrT-G.tt[G.cur+1-G.A].arr;
+ const r={st:next(),e,late,missed,p1:missed?0:Math.round(40*(1-.7*clamp((Math.abs(e)-.2)/(o.tol-.2),0,1))),p2:missed?0:Math.round(25-clamp(late-4,0,25)-clamp((-late-20)*.5,0,8)),p3:missed?0:Math.max(0,20-g.eb*12-g.jerk*8-g.rev*8),p4:Math.max(0,15-g.atc*6)};
+ if(missed)r.p4=0;r.t=r.p1+r.p2+r.p3+r.p4;G.res.push(r);return r}
+function arrive(){const e=G.s-L.stop[G.cur+1],r=score(e,false);showCard(r);G.cur++;G.phase='board';G.boardT=0;G.rev=false;G.mel=0;
+ const st=L.st[G.cur];say(`${st.k}、${st.k}です。`,`${st.z}到了。${st.tr.length?'可轉乘：'+st.tr.join('、')+'。':''}${st.tip?'附近：'+st.tip+'。':''}`,9000);drawTT();
+ if(G.cur!==G.fin)newSeg()}
+function miss(){const r=score(G.s-L.stop[G.cur+1],true);showCard(r);G.cur++;G.rev=false;drawTT();if(G.cur===G.fin)return finish();newSeg();G.phase='run';setActors(G.cur+1);G.tol0=0;G.ann=0;say(`${next().k}まで参ります。`,`過站太遠，無法停靠，直接開往${next().z}。`)}
+const off=e=>Math.abs(e)<.01?'正中':(e>0?'超過 ':'不足 ')+Math.abs(e).toFixed(2)+' m';
+const lt=t=>Math.abs(t)<1?'準點':(t>0?'晚 ':'早 ')+Math.round(Math.abs(t))+' 秒';
+function showCard(r){$('card').innerHTML=`<div><span class="ja">${r.st.k}</span><b>${r.t} 分</b></div>`+(r.missed?'<div>冒進過站</div>':`<div><span>停車 ${off(r.e)}</span><span>${r.p1}/40</span></div><div><span>${lt(r.late)}</span><span>${r.p2}/25</span></div><div><span>平穩</span><span>${r.p3}/20</span></div><div><span>速限</span><span>${r.p4}/15</span></div>`);$('card').hidden=false;$('card').style.opacity=1;clearTimeout(showCard.t);showCard.t=setTimeout(()=>$('card').style.opacity=0,9000)}
+function finish(){G.mode='end';G.calls=G.calls||0;const n=G.res.length,av=Math.round(G.res.reduce((a,r)=>a+r.t,0)/n),gr=av>=92?'S':av>=82?'A':av>=70?'B':av>=50?'C':'D',key=ln==='G'?`ginza-best-${from}-${to}-${lvl}`:`rail-best-${ln}-${lp}-${from}-${to}-${lvl}`;let best=0;try{best=+localStorage.getItem(key)||0;if(!G.used&&av>best)localStorage.setItem(key,av)}catch(e){}
+ dlg(`<h2 class="ja">${D.ja}　${L.st[G.A].k} → ${L.st[G.fin].k}</h2><div class="row"><span class="grade">${gr}</span><span><b style="font-size:24px">平均 ${av} 分</b><br>${G.used?'本次使用過示範駕駛，不列入紀錄':av>best?'新紀錄！':'最佳紀錄 '+best+' 分'}</span></div>
+ <table style="margin-top:12px"><tr><th>車站</th><th>停車位置</th><th>時刻</th><th>得分</th></tr>${G.res.map(r=>`<tr><td class="ja">${r.st.k}</td><td>${r.missed?'冒進過站':off(r.e)}</td><td>${r.missed?'—':lt(r.late)}</td><td><b>${r.t}</b></td></tr>`).join('')}</table><div class="row"><div class="seg"><button data-a="menu">回選單</button></div><button class="big" data-a="again">再跑一次</button></div>`)}
+function dlg(h){$('dlgc').innerHTML=h;$('dlg').hidden=false;$('dlgc').scrollTop=0}
+const HELP=`<h2>操作說明</h2><table>
+<tr><th>主控制把手</th><td>拖曳、點檔位，或在畫面任何地方滾動滑鼠滾輪。和日本的單把手駕駛台相同：<b>往下拉是加速</b>（P1–P4），<b>往上推是煞車</b>（B1–B7），最上面 EB 是緊急煞車。</td></tr>
+<tr><th>出發</th><td>乘客上完車後按「關門」，再把把手拉到 P4。車門沒關好時無法加速。</td></tr>
+<tr><th>行駛</th><td>速度表外圈的綠色三角是目前速限。超過 3 km/h 以上 ATC 會自動煞車並扣分。快到速限時放回 N 滑行。</td></tr>
+<tr><th>停車</th><td>用 B4 煞車的起點：時速 65 約在停車線前 260 公尺，時速 80 約 390 公尺，時速 100 約 610 公尺。剩幾公尺時減到 B2 會停得更穩。停在綠色範圍內就能按「開門」。停過頭可用「倒車」修正，超過 15 公尺算過站。</td></tr>
+<tr><th>指差確認</th><td>按鈕亮橘色時點一下，跟著司機員用手指確認並喊出口令。漏掉不扣分。</td></tr>
+<tr><th>示範駕駛</th><td>讓電腦開給你看，隨時動把手就能接手。</td></tr>
+<tr><th>評分</th><td>停車 40、準點 25、平穩 20、速限 15。</td></tr>
+<tr><th>鍵盤（可不用）</th><td>↑ 煞車、↓ 加速、O 開門、C 關門、空白鍵指差、H 鳴笛、V 視角</td></tr></table>`;
+function help(){dlg(HELP+`<div class="row"><button class="big" data-a="close">知道了</button></div>`)}
+function menuDlg(){if(G.mode!=='run')return;G.mode='pause';try{speechSynthesis.cancel()}catch(e){}dlg(`<h2>暫停</h2><p>${D.zh}，現在位置：${G.phase==='run'?'開往':''}<span class="ja">${G.phase==='run'?next().k:L.st[G.cur].k}</span></p><div class="row"><div class="seg"><button data-a="menu">回選單</button><button data-a="again">重新開始</button><button data-a="help">操作說明</button><button data-a="snd">${sound?'關閉聲音':'開啟聲音'}</button></div><button class="big" data-a="resume">繼續</button></div>`)}
+$('dlg').onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;if(a==='resume'){$('dlg').hidden=true;G.mode='run'}else if(a==='close'){$('dlg').hidden=true;if(G.mode==='pause')menuBack()}else if(a==='again')start();else if(a==='menu')toMenu();else if(a==='help')help();else if(a==='snd'){setSound(!sound);G.mode='run';menuDlg()}};
+const menuBack=()=>{G.mode='run';menuDlg()};
+function setSound(v){sound=v;if(au.m)au.m.gain.value=v?.55:0;if(!v)try{speechSynthesis.cancel()}catch(e){}$('mS').textContent=v?'聲音：開':'聲音：關';save()}
+const save=()=>{try{localStorage.setItem('tokyo-rail-set',JSON.stringify({ln,from,to,lp,lvl,sound}))}catch(e){}};
+
+function update(dt){
+ G.clock+=dt;const S=G.cur<G.fin?L.stop[G.cur+1]:L.stop[G.cur],e=G.s-S,tol=LV[lvl].tol;
+ G.door+=clamp(G.doorT-G.door,-dt/1.6,dt/1.6);
+ if(G.phase==='closing'&&G.door<=0){G.phase='ready';G.door=0;prompt('出発進行','出發號誌綠燈',14);say('戸閉め、よし。','車門關閉完成，可以出發。',3000,false)}
+ if(G.phase==='board'){G.boardT+=dt;if(G.cur===G.fin&&G.boardT>5.5)return finish();const dep=G.tt[G.cur-G.A].dep;G.canClose=G.boardT>8&&G.cur<G.fin;if(G.cur<G.fin&&!G.mel&&G.boardT>5&&G.clock>dep-9){G.mel=1;if(G.cur>G.A)sfx.melody()}}
+ // 示範駕駛
+ let n=G.n;
+ if(G.auto){G.demoT+=dt;if(G.phase==='board'&&G.canClose&&G.clock>=G.tt[G.cur-G.A].dep-3)doorBtn(0);if(G.phase==='stop'&&G.stopT>1)doorBtn(1);if(G.prompts.length&&G.prompts[0].t<12.6)point();
+  const w=G.phase==='ready'&&G.seg.need>G.seg.calls||G.phase==='board'||G.phase==='closing'||G.phase==='stop'?-7:advise(G,S);if(w!==G.n&&(G.demoT>.22||G.v<2)){setN(w);G.demoT=0}n=G.n}
+ // ATC
+ const lim=G.rev?5:limAt(G.s),k=Math.abs(G.v)*KM;G.lim=lim;
+ if(!G.atc&&k>lim+3){G.atc=true;G.seg.atc++;sfx.bell();setTimeout(sfx.bell,250)}if(G.atc&&k<lim-1)G.atc=false;
+ if(G.atc)n=Math.min(n,-5);if(G.s>L.stop[G.fin]+14)n=-8;
+ if(n>0&&(G.phase==='board'||G.phase==='closing'||G.door>0||G.phase==='stop'&&!G.rev&&Math.abs(e)<tol*.5))n=0;
+ if(G.rev&&n>1)n=1;
+ const v0=G.v;phys(G,n,dt,G.rev);if(G.phase==='board'||G.phase==='closing')G.v=0;
+ if(G.phase==='ready'&&G.v>.05){G.phase='run';G.ann=0;G.joint=G.s}
+ if(G.phase==='stop'&&Math.abs(G.v)>.03)G.phase='run';
+ if(G.phase==='run'){
+  if(!G.ann&&G.s>L.stop[G.cur]+Math.max(90,TL*.75)){G.ann=1;setActors(G.cur+1);const t=next(),l=G.cur+1===G.fin;say(`${l?'次は、終点、':'次は、'}${t.k}、${t.k}です。`,`下一站${l?'是終點':''} ${t.z}（${t.h}）`)}
+  for(const z of L.zones)if(z.t!=='end'&&z.seen!==G.cur&&z.a>G.s&&z.a-G.s<Math.max(140,G.v*9)&&z.a<S){z.seen=G.cur;if(z.v<=limAt(G.s)){prompt((z.t==='temp'?'注意 ':'制限 ')+z.v,'',9)}}
+  if(G.ann===1&&S-G.s<Math.max(330,G.v*G.v/1.2+80)){G.ann=2;prompt(next().k+'、停車','',12)}
+  if(Math.abs(G.v)<.005&&Math.abs(v0)>=.005){G.v=0;if(Math.abs(e)<60&&G.br>.86)G.seg.jerk=1}
+  if(G.v===0&&Math.abs(e)<=tol&&G.n<=0){G.phase='stop';G.stopT=0;G.arrT=G.clock;G.rev=false}
+  if(G.rev&&G.v===0&&e<0)G.rev=false;
+  if(e>15){if(G.cur+1<G.fin||G.v===0)miss()}
+ }
+ if(G.phase==='stop')G.stopT+=dt;
+ for(const p of G.prompts)p.t-=dt;G.prompts=G.prompts.filter(p=>p.t>0);
+ if(G.s-G.joint>25&&G.v>1){G.joint=G.s;const q=clamp(G.v/18,.1,1);burst(150,.12,.8*q,'lowpass');setTimeout(()=>burst(130,.12,.7*q,'lowpass'),2100/G.v)}
+ // 對向列車
+ if(!G.opp){G.oppT-=dt;if(G.oppT<0&&G.s+420<L.end)G.opp={s:G.s+420}}else{G.opp.s-=13.5*dt;if(G.opp.s+TL<G.s-120||G.opp.s<0){G.opp=null;G.oppT=22+Math.random()*40}}
+}
+
+/* ───────── 9. 畫面更新 ───────── */
+let VW=0,VH=0,DPR=1;
+function resize(){const r=$('stage').getBoundingClientRect();VW=r.width;VH=r.height;DPR=Math.min(devicePixelRatio||1,VW*VH>1.6e6?1.25:1.75);ren.setPixelRatio(DPR);ren.setSize(VW,VH,false);cam.aspect=VW/VH;cam.fov=VW<VH?76:60;cam.updateProjectionMatrix();const c=$('gau');c.width=c.clientWidth*2;c.height=c.clientHeight*2}
+addEventListener('resize',resize);
+const va=new T.Vector3,vb=new T.Vector3,mainFog=new T.Color(.02,.022,.025),duskFog=new T.Color(.62,.37,.34);let lean=0,sway=0;
+function camAt(c,s,x,y,s2,x2,y2){const p=W(s,x,y);c.position.set(...p);const q=W(s2,x2,y2);c.lookAt(q[0],q[1],q[2])}
+function render(dt,now){
+ const menu=G.mode==='menu',s=G.s,v=G.v;
+ stream(s);setTrain(mine,s,0,1);setDoors(mine,G.door);
+ const op=G.opp;opp.forEach(g=>g.visible=!!op);if(op)setTrain(opp,op.s,3.6,-1);setDoors(opp,0);
+ if(sig)sig.geometry=sigG[actI===G.cur&&(G.phase==='ready'||G.phase==='run')?1:0];
+ const hp=W(s+.3,0,1.5),hq=W(s+22,0,.6);U.uHead.value.set(...hp);U.uDir.value.set(hq[0]-hp[0],hq[1]-hp[1],hq[2]-hp[2]).normalize();
+ let cs=s;const f=at(s+14);lean+=(f.k*9-lean)*Math.min(1,dt*2);sway+=dt*v;const sw=calm?0:clamp(Math.abs(v)/18,0,1);
+ if(menu){const t=calm?0:Math.sin(now*.00012)*1.2;VW>900?camAt(cam,s+9.5,-.2+t,2.35,s-6,3.4,1.1):camAt(cam,s+(VW>VH?10:13),-.2+t,2.6,s-3,.2,VW>VH?-1.2:-3.6);cs=s+9}
+ else if(G.view===0){cs=s-.7;camAt(cam,cs,-.5+Math.sin(sway*.21)*.012*sw,2.28+Math.sin(sway*.83)*.008*sw-G.a*.012,cs+16,-.5+lean*3.2+.45,1.72);cam.rotateZ(-lean*.25+Math.sin(sway*.17)*.0025*sw)}
+ else if(G.view===1){cs=s+13;camAt(cam,cs,.7,1.9,s-8,-.2,1.9)}
+ else{const S=L.stop[clamp(actI,0,L.stop.length-1)];cs=S+1.6;camAt(cam,cs,-3,2.75,clamp(s-3,S-150,S-4),-.6,1.9)}
+ const out=inOut(cs),tg=out?duskFog:mainFog;const k=Math.min(1,dt*2.5);U.uFog.value.lerp(tg,G.snap?1:k);U.uFD.value+=((out?.0022:.0058)-U.uFD.value)*(G.snap?1:k);U.uHI.value=out?.45:1;G.snap=false;
+ sky.position.copy(cam.position);sky.visible=outNear(cs-(menu||G.view?420:60),cs+420);ren.setClearColor(U.uFog.value,1);
+ mine.forEach(g=>g.visible=menu||G.view!==0);
+ ren.setScissorTest(false);ren.setViewport(0,0,VW,VH);ren.clear();ren.render(scene,cam);
+ const itv=!menu&&G.view===0&&(G.phase!=='run'&&G.phase!=='ready'||G.door>0);if($('itv').hidden===itv)$('itv').hidden=!itv;
+ if(itv){const e=$('itv'),w=e.clientWidth,h=e.clientHeight,x=e.offsetLeft+5,y=VH-(e.offsetTop+5+h);mine.forEach(g=>g.visible=true);camAt(cam2,s+1.6,-2.55,3.35,s-20,-1.9,1.5);sky.position.copy(cam2.position);cam2.aspect=w/h;cam2.updateProjectionMatrix();ren.setScissorTest(true);ren.setScissor(x,y,w,h);ren.setViewport(x,y,w,h);ren.clear();const h0=U.uHI.value;U.uHI.value=0;ren.render(scene,cam2);U.uHI.value=h0;ren.setScissorTest(false)}
+}
+const gc=$('gau').getContext('2d');
+function gauges(){const c=$('gau'),w=c.width/2,h=c.height/2;if(!w)return;const g=gc;g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,w,h);const F='"Zen Kaku Gothic New","Noto Sans TC",sans-serif';
+ const r=Math.min(h*.5-3,w*.5-3),small=Math.min(r*.72,(w-2*r-28)/4),wide=small>38,cx=w/2,cy=h/2;
+ const dial=(x,y,r,face)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle='#1b1f1e';g.fill();g.beginPath();g.arc(x,y,r-4,0,7);g.fillStyle=face;g.fill()};
+ const an=t=>(135+270*t)*Math.PI/180,pt=(x,y,a,q)=>[x+Math.cos(a)*q,y+Math.sin(a)*q];
+ const nd=(x,y,a,q,wd,col)=>{g.beginPath();g.moveTo(...pt(x,y,a+1.57,wd));g.lineTo(...pt(x,y,a,q));g.lineTo(...pt(x,y,a-1.57,wd));g.lineTo(...pt(x,y,a+3.14,q*.18));g.closePath();g.fillStyle=col;g.fill()};
+ dial(cx,cy,r,'#f3f1e8');g.textAlign='center';g.textBaseline='middle';
+ const VD=D.vd,ms=VD>100?20:10;for(let k=0;k<=VD;k+=ms/2){const a=an(k/VD),m=k%ms===0;g.beginPath();g.moveTo(...pt(cx,cy,a,r*.86));g.lineTo(...pt(cx,cy,a,r*(m?.72:.79)));g.lineWidth=m?2.6:1.3;g.strokeStyle='#1d1a16';g.stroke();if(m){g.fillStyle='#1d1a16';g.font=`700 ${Math.max(11,r*.135)}px ${F}`;g.fillText(k,...pt(cx,cy,a,r*.58))}}
+ const lim=G.lim||VMAX,la=an(lim/VD);g.beginPath();g.arc(cx,cy,r*.91,an(0),la);g.lineWidth=r*.07;g.strokeStyle=G.atc?'#d8322a':'#2fae68';g.stroke();g.beginPath();g.arc(cx,cy,r*.91,la,an(1));g.strokeStyle='#d8322a55';g.stroke();
+ g.beginPath();g.moveTo(...pt(cx,cy,la,r*.74));g.lineTo(...pt(cx,cy,la-.09,r*.93));g.lineTo(...pt(cx,cy,la+.09,r*.93));g.fillStyle='#138a4a';g.fill();
+ const kmh=Math.abs(G.v)*KM;g.fillStyle='#1d1a16';g.font=`900 ${r*.3}px ${F}`;g.fillText(Math.round(kmh),cx,cy+r*.42);g.font=`500 ${Math.max(11,r*.12)}px ${F}`;g.fillText('km/h',cx,cy+r*.65);
+ if(G.atc){g.fillStyle='#d8322a';g.font=`900 ${r*.15}px ${F}`;g.fillText('ATC 煞車',cx,cy-r*.3)}
+ nd(cx,cy,an(clamp(kmh/VD,0,1)),r*.74,r*.045,'#c4271f');g.beginPath();g.arc(cx,cy,r*.08,0,7);g.fillStyle='#222';g.fill();
+ if(wide){const bx=small+4,q=small;dial(bx,cy,q,'#22292a');g.fillStyle='#e9ece8';g.font=`500 ${Math.max(11,q*.16)}px ${F}`;for(let i=0;i<=6;i++){const a=an(i/6);g.beginPath();g.moveTo(...pt(bx,cy,a,q*.86));g.lineTo(...pt(bx,cy,a,q*.72));g.lineWidth=2;g.strokeStyle='#e9ece8';g.stroke();g.fillText(i*100,...pt(bx,cy,a,q*.54))}g.fillText('煞車 kPa',bx,cy+q*.72);
+  nd(bx,cy,an(clamp(G.br/1.4*.8,0,1)),q*.76,q*.05,'#ff7a45');g.beginPath();g.arc(bx,cy,q*.09,0,7);g.fillStyle='#888';g.fill();
+  // 懷錶
+  const wx=w-small-4,t=G.clock||T0,wy=cy+q*.1;g.beginPath();g.arc(wx,wy-q*1.02,q*.13,0,7);g.lineWidth=3;g.strokeStyle='#c9ccd0';g.stroke();g.beginPath();g.arc(wx,wy,q,0,7);g.fillStyle='#c9ccd0';g.fill();g.beginPath();g.arc(wx,wy,q*.92,0,7);g.fillStyle='#fffefa';g.fill();
+  for(let i=0;i<60;i++){const a=i/60*6.2832-1.5708;g.beginPath();g.moveTo(...pt(wx,wy,a,q*.88));g.lineTo(...pt(wx,wy,a,q*(i%5?.83:.77)));g.lineWidth=i%5?1:2;g.strokeStyle='#222';g.stroke();if(i%5===0){g.fillStyle='#222';g.font=`700 ${Math.max(10,q*.18)}px ${F}`;g.fillText(i/5||12,...pt(wx,wy,a,q*.63))}}
+  const ha=x=>x*6.2832-1.5708;nd(wx,wy,ha(t/43200),q*.45,q*.05,'#1d1a16');nd(wx,wy,ha(t/3600%1),q*.7,q*.04,'#1d1a16');nd(wx,wy,ha(Math.floor(t%60)/60),q*.78,q*.02,'#d8322a')}
+}
+function drawTT(){const i=G.cur;$('tt').innerHTML='<table><tr><th>駅名</th><th>着</th><th>発</th></tr>'+G.tt.map(e=>{const sh=t=>t?tm(t).slice(3):'—';return`<tr class="${e.i<i?'past':e.i===(G.phase==='run'||G.phase==='ready'?i+1:i)?'now':''}"><td>${L.st[e.i].k}</td><td>${sh(e.arr)}</td><td>${sh(e.dep)}</td></tr>`}).join('')+'</table>';const n=$('tt').querySelector('.now');if(n)$('tt').scrollTop=n.offsetTop-50}
+const txt=(i,t)=>{const e=$(i);if(e.textContent!==t)e.textContent=t};let lastPh='';
+function hud(){
+ const ph=G.phase,at0=ph==='board'||ph==='closing',st=at0||G.cur===G.fin?L.st[G.cur]:next(),S=at0?L.stop[G.cur]:L.stop[G.cur+1],d=S-G.s,tol=LV[lvl].tol;
+ if(ph+G.cur!==lastPh){lastPh=ph+G.cur;drawTT()}
+ txt('pl0',st.code+'　'+(at0?'本站':G.cur+1===G.fin?'終點站':'下一站'));txt('pl1',st.k);txt('pl2',st.h+'　'+st.r);
+ if(at0){const l=G.tt[G.cur-G.A].dep-G.clock;txt('dist',G.cur===G.fin?'終點':l>0?Math.ceil(l)+' 秒':'發車');txt('lim2',G.cur===G.fin?'':l>0?'後發車':'已到發車時刻')}
+ else{txt('dist',Math.abs(d)>=1000?(d/1000).toFixed(2)+' km':Math.abs(d)<20?d.toFixed(1)+' m':Math.round(d)+' m');const z=L.zones.find(z=>z.a>G.s&&z.a-G.s<Math.max(300,G.v*22)&&z.v<G.lim&&z.a<S);txt('lim2',z?`${Math.round((z.a-G.s)/10)*10} m 後 速限 ${z.v}${z.t==='temp'?'（前車接近）':''}`:`速限 ${G.lim} km/h`)}
+ if(!at0||G.cur===G.fin){const e=G.tt[Math.min(G.cur+(at0?0:1),G.fin)-G.A];txt('late',e.arr?'預定 '+tm(e.arr)+' 到':'')}else txt('late',tm(G.clock));
+ // 停車尺
+ const pk=!at0&&Math.abs(d)<25&&Math.abs(G.v)<9;$('park').hidden=!pk;if(pk){const R=Math.abs(d)<6?6:25;$('pkn').style.left=clamp(50-d/R*50,1,99)+'%';$('pkz').style.left=50-tol/R*50+'%';$('pkz').style.width=tol/R*100+'%';txt('pkt',d>0?`距停車線 ${d.toFixed(2)} m`:`超過 ${(-d).toFixed(2)} m`)}
+ // 按鈕
+ const cl=(b,k,on)=>$(b).classList.toggle(k,!!on);const canO=ph==='stop',canC=ph==='board'&&G.canClose;$('bO').disabled=!canO;$('bC').disabled=!canC;cl('bO','go',canO);cl('bC','go',canC);
+ const pr=G.prompts[0];cl('bP','go',pr);$('bP').disabled=!pr;txt('bP',pr?'指差確認：'+pr.txt:'指差確認');
+ const over=ph==='run'&&G.v===0&&d<-tol;txt('bV',over||G.rev?(G.rev?'倒車中':'倒車'):['駕駛室','車外','月台'][G.view]);cl('bV','go',over&&!G.rev);
+ // 教練提示
+ let m='';const k=G.v*KM,ad=G.auto||at0||ph==='stop'||G.rev||d<0?null:advise({s:G.s,v:G.v,bk:G.bk2,pw:G.pw2},S);
+ if(ad!==null){G.bk2=ad<0&&ad>-8?1:0;G.pw2=ad>0?1:0}
+ if(G.auto)m='示範駕駛中，動一下把手就能接手';
+ else if(G.cur===G.fin&&at0)m='抵達終點，辛苦了';
+ else if(ph==='board')m=G.canClose?(G.tt[G.cur-G.A].dep-G.clock>4?'乘客已上車，等到發車時刻再關門也可以':'按「關門」準備出發'):'乘客上下車中';
+ else if(ph==='closing')m='車門關閉中';
+ else if(ph==='stop')m='停妥了，按「開門」';
+ else if(G.atc)m='超速！ATC 自動煞車中';
+ else if(G.rev)m='倒車中：拉到 P1 慢慢退回停車線';
+ else if(over)m='停過頭了，按「倒車」修正';
+ else if(ph==='ready')m=pr?'點「指差確認」，再把把手往下拉到 P4':'把把手往下拉到 P4 出發';
+ else if(G.v===0&&d>tol)m=`還差 ${d.toFixed(1)} m，用 P1 往前靠`;
+ else if(lvl===0){if(ad<0)m=d<200?`煞車，目標 ${NL[ad+8]}`:`前方減速，用 ${NL[ad+8]}`;else if(ad===0)m=k>8?'放回 N，靠慣性滑行':'放回 N';else m=G.n<ad?'把手往下拉加速':'加速中，注意綠色速限三角'}
+ txt('coach',m);$('coach').hidden=!m;
+ levS.forEach((e,i)=>e.classList.toggle('tip',LV[lvl].tip&&ad!==null&&i===ad+8));
+}
+let last=0,acc=0;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000||0);last=now;
+ if(G.mode==='run'){acc+=dt*(G.rate||1);while(acc>1/60&&G.mode==='run'){update(1/60);acc-=1/60}if(G.mode==='run'){moveActors(dt,G.door);hud()}gauges()}
+ if(G.mode!=='pause'||true)render(dt,now);audioTick()}
+
+/* ───────── 10. 輸入 ───────── */
+const lev=$('lev');let drag=false;const lvp=e=>{const r=lev.getBoundingClientRect();setN(Math.floor(clamp((e.clientY-r.top)/r.height,0,.999)*13)-8,true)};
+lev.addEventListener('pointerdown',e=>{drag=true;try{lev.setPointerCapture(e.pointerId)}catch(_){}lvp(e)});lev.addEventListener('pointermove',e=>drag&&lvp(e));for(const t of['pointerup','pointercancel'])lev.addEventListener(t,()=>drag=false);
+let wa=0;$('app').addEventListener('wheel',e=>{if(G.mode!=='run'||e.target.closest('#tt'))return;e.preventDefault();wa+=e.deltaMode?e.deltaY*30:e.deltaY;if(Math.abs(wa)>=40){setN(G.n+Math.sign(wa),true);wa=0}},{passive:false});
+const viewBtn=()=>{if(G.phase==='run'&&G.v===0&&G.s-L.stop[G.cur+1]>LV[lvl].tol){G.rev=true;G.seg.rev=1;return}G.view=(G.view+1)%3;$('cab').style.display=G.view?'none':'';G.snap=true};
+$('bO').onclick=()=>doorBtn(1);$('bC').onclick=()=>doorBtn(0);$('bP').onclick=point;$('bH').onclick=()=>sfx.horn();$('bV').onclick=viewBtn;$('bM').onclick=menuDlg;
+$('bA').onclick=()=>{G.auto=!G.auto;if(G.auto){G.used=true;G.bk=G.pw=0;G.demoT=0}$('bA').classList.toggle('act',G.auto)};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dlg').hidden){if(G.mode==='pause'){$('dlg').hidden=true;G.mode='run'}else if(G.mode==='menu')$('dlg').hidden=true;return}if(G.mode!=='run')return;const k=e.key.toLowerCase();if(k==='arrowup')setN(G.n-1,true);else if(k==='arrowdown')setN(G.n+1,true);else if(k==='o')doorBtn(1);else if(k==='c')doorBtn(0);else if(k===' ')point();else if(k==='h')sfx.horn();else if(k==='v')viewBtn();else if(k==='escape')menuDlg();else return;e.preventDefault()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)menuDlg()});
+
+/* 選單 */
+$('lines').innerHTML=Object.values(LN).map(d=>`<button data-n="${d.id}" title="${d.op}" style="--c:${d.c}"><i>${d.id}</i>${d.zh.replace('線','')}</button>`).join('');
+$('lv').innerHTML=LV.map((l,i)=>`<button data-l="${i}">${l.n}</button>`).join('');
+const presets=()=>{const e=D.st.length-1,m=e>>1;return D.loop?[['初次乘務',...D.first,1],['外圈一周',from,from,1],['內圈一周',from,from,-1]]:[['初次乘務',...D.first],...(e>8?[['前半段',0,m],['後半段',m,e]]:[]),['全線',0,e]]};
+function drawMap(){$('map').innerHTML=D.st.map((s,i)=>`<button data-i="${i}" title="${s.h} ${s.r}"><span class="d"></span><span class="t">${s.k}</span></button>`).join('');
+ const m=$('menu');m.style.setProperty('--or',D.c);const l=D.rgb;m.style.setProperty('--on',l[0]*.3+l[1]*.59+l[2]*.11>.56?'#1d1205':'#fff');[...$('lines').children].forEach(b=>b.classList.toggle('on',b.dataset.n===ln));
+ $('map').scrollLeft=$('map').children[Math.min(from,to)].offsetLeft-60}
+function drawMenu(){const M=D.st.length,dir=D.loop?lp:to>=from?1:-1,n=D.loop?((to-from)*dir+M)%M||M:Math.abs(to-from),on=new Set,seg=new Set;for(let i=0;i<=n;i++){const q=((from+dir*i)%M+M)%M;on.add(q);if(i<n)seg.add(dir>0?q:((q-1)+M)%M)}if(pick){seg.clear();on.clear();on.add(from)}
+ [...$('map').children].forEach((e,i)=>{e.className=[on.has(i)?'in':'',i===from?'st':'',!pick&&i===to&&to!==from?'en':''].join(' ');const g='#cfc7b4',c='var(--or)',l=i||D.loop?(seg.has((i-1+M)%M)?c:g):'transparent',r=i<M-1||D.loop?(seg.has(i)?c:g):'transparent';e.style.setProperty('--l',l);e.style.setProperty('--r',r)});
+ let km=0;const Q=D.len0;km=D.loop?(n===M?Q:((D.st[to].s-D.st[from].s)*dir%Q+Q)%Q)/1000:Math.abs(D.st[to].s-D.st[from].s)/1000;
+ $('sum').innerHTML=pick?`起點 <span class="ja">${D.st[from].k}</span>，再點一站當終點`:`<span class="ja">${D.st[from].k} → ${D.st[to].k}</span>${D.loop?(dir>0?'（外圈，順時針）':'（內圈，逆時針）'):''}　${n} 站．${km.toFixed(1)} km．約 ${Math.max(2,Math.round(km*60/(D.v*.62)+n*.65))} 分鐘`;
+ $('spec').textContent=`${D.op} ${D.zh}　${D.n} 節編組，全長 ${D.n*D.len} m，最高時速 ${D.v} km`;
+ $('pre').innerHTML=presets().map((p,i)=>`<button data-p="${i}" class="${!pick&&p[1]===from&&p[2]===to&&(!D.loop||p[3]===lp)?'on':''}">${p[0]}</button>`).join('')+'<button data-p="r">反方向</button>';
+ [...$('lv').children].forEach((e,i)=>e.classList.toggle('on',i===lvl));$('lvd').textContent=LV[lvl].d;save()}
+$('lines').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.n===ln)return;ln=b.dataset.n;D=LN[ln];[from,to]=D.first;lp=1;pick=0;toMenu()};
+$('map').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;if(!pick){from=i;pick=1}else if(i!==from||D.loop){to=i;pick=0}drawMenu()};
+for(const id of['map'])$(id).addEventListener('wheel',e=>{const m=$(id);if(m.scrollWidth>m.clientWidth+2&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){m.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
+$('pre').onclick=e=>{const i=e.target.dataset.p;if(i===undefined)return;if(i==='r'){if(pick)return;[from,to]=[to,from];lp=-lp}else{const p=presets()[i];from=p[1];to=p[2];if(D.loop)lp=p[3]}pick=0;drawMenu()};
+$('lv').onclick=e=>{if(e.target.dataset.l){lvl=+e.target.dataset.l;drawMenu()}};
+$('mH').onclick=help;$('mS').onclick=()=>setSound(!sound);$('go').onclick=()=>{if(pick){const e=D.st.length-1;to=D.loop?from:from<e?e:0;pick=0;drawMenu()}start()};
+function toMenu(){G.mode='menu';try{speechSynthesis.cancel()}catch(e){}$('dlg').hidden=true;$('menu').hidden=false;$('hud').hidden=$('desk').hidden=true;$('cab').style.display='none';L=makeLine(0,from,to);useTrain();plan();actI=-1;G.cur=L.A;G.s=L.stop[L.A];G.v=0;G.door=1;G.opp=null;G.phase='board';G.snap=true;setActors(L.A);stream(G.s,true);resize();drawMap();drawMenu()}
+$('go').addEventListener('click',()=>{$('cab').style.display='';$('bA').classList.remove('act');G.snap=true});
+$('dlg').addEventListener('click',e=>{if(e.target.dataset.a==='again'){$('cab').style.display='';$('bA').classList.remove('act');G.snap=true}});
+setSound(sound);toMenu();requestAnimationFrame(frame);
+if(document.fonts)Promise.all([document.fonts.load('900 40px "Zen Kaku Gothic New"','渋谷'),document.fonts.load('700 20px "Zen Kaku Gothic New"','しぶや')]).then(()=>{for(const k in signs)delete signs[k];trainOf='';useTrain();for(const p of pieces)drop(p);stream(G.s,true)}).catch(()=>{});
+}
+</script>
+</body>
+</html>
