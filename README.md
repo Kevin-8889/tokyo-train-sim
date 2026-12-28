@@ -13,9 +13,16 @@
 
 第一次玩建議選「初次乘務」和「見習」。遊戲裡的「操作說明」有完整介紹。
 
+## 安裝到手機
+
+- Android：用 Chrome 打開上面的網址，選單 ⋮ → 安裝應用程式。
+- iPhone：用 Safari 打開，分享 → 加入主畫面。
+
+開過一次之後，沒有網路也能玩。
+
 ## 說明
 
-- 整個遊戲只有 `index.html` 一個檔案。3D 程式庫和字型從網路載入，需要連網。
+- 遊戲本體是 `index.html`；`three.min.js` 是 3D 程式庫 three.js（MIT 授權）；其餘檔案用來安裝成 App 和離線遊玩。
 - 非官方的同好作品，與東京地下鐵、東京都交通局、JR 東日本無關。
 - 車站位置、線形與地上區段轉換自 [Mini Tokyo 3D](https://github.com/nagix/mini-tokyo-3d)（MIT 授權，Copyright (c) 2019-2026 Akihiko Kusanagi），授權全文在 `index.html` 內。
 - 坡度、速限、月台配置與時刻為遊戲設計，不是實際資料。

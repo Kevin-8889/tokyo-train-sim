@@ -5,11 +5,17 @@
 <title>東京電車運轉士</title>
 <meta name="claude:search" content="A 3D browser train-driving simulator covering all 13 Tokyo subway lines and the Yamanote loop line, in Traditional Chinese. The player picks a line and two stations, then drives from the cab with only the mouse: a one-handle power and brake lever, doors, horn and pointing-and-calling, stopping at the mark on time. Dusk viaducts, tunnels, gauges and a pocket watch. A metro, subway or densha-style train game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0c0d">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
 <style>
 :root{color-scheme:dark;--or:#ff9500;--ye:#ffd21f;--ink:#1d1a16;--pap:#f6f3ea;--desk:#4b5350;--desk2:#363d3b;--red:#d8322a;--gr:#46d07f}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;overflow:hidden}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}button{-webkit-tap-highlight-color:transparent}
 body{background:#0b0c0d;color:#f6f3ea;font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;user-select:none;-webkit-user-select:none}
 [lang=ja],.ja{font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Noto Sans TC",sans-serif}
 button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulation}
@@ -140,6 +146,24 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid #fff;outline-off
 .grade{font-size:72px;font-weight:900;line-height:1;color:#b35c00}
 @media(max-width:560px){#menu h1{padding-top:90px}#lines button{flex-basis:52px;font-size:13px}.row .big{width:100%}#map .t{font-size:15px}}
 </style>
+<style>
+@media(max-width:560px) and (orientation:portrait){
+#desk{height:clamp(320px,46dvh,410px);grid-template-columns:minmax(0,1fr) 132px;grid-template-rows:minmax(0,1fr) 204px;gap:8px;padding:8px}
+#btn{gap:7px}#btn button{font-size:16px}#lev span{font-size:15px;padding-left:12px}#lev span.tip::after{font-size:13px;margin-left:4px}
+#knob{height:30px;width:58px;margin-top:-15px;right:6px}#knob::after{inset:10px 22px}#slot{right:30px}
+#go{position:fixed;left:16px;right:16px;bottom:14px;width:auto!important;z-index:3;box-shadow:0 4px 16px #0006}.sign{padding-bottom:84px}}
+@media(max-height:520px) and (orientation:landscape){
+#app:has(#desk:not([hidden])) #stage{position:absolute;inset:0 128px 0 164px}
+#desk{display:contents}#tt{display:none}
+#btn{position:absolute;left:0;top:0;bottom:0;width:164px;padding:8px;gap:7px;background:var(--desk2);border-right:3px solid #788380}#btn button{font-size:15px}
+#lev{position:absolute;right:0;top:0;bottom:0;width:128px;border-radius:0;border-left:3px solid #788380}#lev span{font-size:14px;padding-left:10px}#lev span.tip::after{font-size:12px;margin-left:3px}
+#knob{height:28px;width:56px;margin-top:-14px;right:6px}#knob::after{inset:9px 20px}#slot{right:29px}
+#gau{position:absolute;left:172px;bottom:6px;width:132px;height:132px;pointer-events:none}
+.plate{width:190px;left:8px;top:8px}.plate b{font-size:19px}#info{right:10px;top:8px}#dist{font-size:26px}#coach{top:8px;left:calc(50% + 34px);max-width:34%;font-size:14px;padding:5px 10px}
+#itv{top:84px;right:10px;width:27%}#sub{bottom:8px;left:calc(50% + 62px);max-width:calc(100% - 160px)}#sub .ja{font-size:17px}#park{bottom:62px;left:calc(50% + 62px);width:min(300px,56%)}#card{display:none}
+#menu h1{padding-top:12px;font-size:34px}#menu h1+p{margin:2px 0 8px;font-size:15px}
+#go{position:fixed;right:16px;bottom:12px;z-index:3;box-shadow:0 4px 16px #0006}.sign{padding-bottom:70px}}
+</style>
 <div id="menu" class="over">
 <h1 class="ja">東京電車運轉士</h1>
 <p>十三條地下鐵加上山手線，選一條握住主控制把手。準點、平穩，把車頭停在停車線上。</p>
@@ -165,7 +189,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="three.min.js"></script>
 <script>
 'use strict';
 {
@@ -497,11 +521,11 @@ function start(){
  L=makeLine(lvl,from,to);const A=L.A,B=L.B;useTrain();plan();actI=-1;$('app').style.setProperty('--or',D.c);
  G.A=A;G.fin=B;G.cur=A;G.s=L.stop[A];G.v=G.a=G.tr=G.br=0;G.n=-7;G.phase='board';G.door=G.doorT=1;G.boardT=0;G.canClose=false;G.clock=T0;G.view=0;G.auto=false;G.used=false;G.res=[];G.atc=false;G.rev=false;G.opp=null;G.oppT=14;G.demoT=0;G.bk=G.pw=0;G.lim=0;G.mel=0;lastPh='';
  const o=LV[lvl];G.tt=[];let t=T0+18;for(let i=A;i<=B;i++){const e={i};if(i>A){t+=Math.ceil(idealRun(L.stop[i-1],L.stop[i]))+o.slack;e.arr=t;t+=22}if(i<B)e.dep=i===A?T0+18:t;G.tt.push(e)}
- newSeg();setActors(A);stream(G.s,true);G.mode='run';$('menu').hidden=$('dlg').hidden=true;$('hud').hidden=$('desk').hidden=false;$('card').hidden=true;$('park').hidden=true;
+ newSeg();setActors(A);stream(G.s,true);G.mode='run';awake(true);$('menu').hidden=$('dlg').hidden=true;$('hud').hidden=$('desk').hidden=false;$('card').hidden=true;$('park').hidden=true;
  initAudio();sfx.melody();drawTT();setN(-7);resize();const e=L.st[B];const lpn=D.loop?(L.dir>0?'外回り':'内回り'):'';say(D.loop?`この電車は、${D.ja}${lpn}、${e.k}行きです。`:`この電車は、${D.ja}、${e.k}行きです。`,`${D.zh}${D.loop?(L.dir>0?'外圈':'內圈'):''}，本列車開往${e.z}。`);
 }
 const next=()=>L.st[G.cur+1];
-function setN(n,user){n=clamp(n,-8,4);if(user&&G.auto){G.auto=false;$('bA').classList.remove('act')}if(n!==G.n){if(user)sfx.click();if(n===-8&&G.v>1&&G.seg)G.seg.eb=1}G.n=n;$('knob').style.top=((n+8+.5)/13*100)+'%';$('lev').setAttribute('aria-valuenow',n);$('lev').setAttribute('aria-valuetext',NL[n+8])}
+function setN(n,user){n=clamp(n,-8,4);if(user&&G.auto){G.auto=false;$('bA').classList.remove('act')}if(n!==G.n){if(user){sfx.click();if(coarse)try{navigator.vibrate&&navigator.vibrate(n===0?22:n===-8?45:9)}catch(e){}}if(n===-8&&G.v>1&&G.seg)G.seg.eb=1}G.n=n;$('knob').style.top=((n+8+.5)/13*100)+'%';$('lev').setAttribute('aria-valuenow',n);$('lev').setAttribute('aria-valuetext',NL[n+8])}
 const NL=['EB','B7','B6','B5','B4','B3','B2','B1','N','P1','P2','P3','P4'];
 $('lev').insertAdjacentHTML('beforeend',NL.map(x=>`<span>${x}</span>`).join('')+'<div id="slot"></div><div id="knob"></div>');
 const levS=[...$('lev').querySelectorAll('span')];
@@ -526,7 +550,7 @@ function finish(){G.mode='end';G.calls=G.calls||0;const n=G.res.length,av=Math.r
  <table style="margin-top:12px"><tr><th>車站</th><th>停車位置</th><th>時刻</th><th>得分</th></tr>${G.res.map(r=>`<tr><td class="ja">${r.st.k}</td><td>${r.missed?'冒進過站':off(r.e)}</td><td>${r.missed?'—':lt(r.late)}</td><td><b>${r.t}</b></td></tr>`).join('')}</table><div class="row"><div class="seg"><button data-a="menu">回選單</button></div><button class="big" data-a="again">再跑一次</button></div>`)}
 function dlg(h){$('dlgc').innerHTML=h;$('dlg').hidden=false;$('dlgc').scrollTop=0}
 const HELP=`<h2>操作說明</h2><table>
-<tr><th>主控制把手</th><td>拖曳、點檔位，或在畫面任何地方滾動滑鼠滾輪。和日本的單把手駕駛台相同：<b>往下拉是加速</b>（P1–P4），<b>往上推是煞車</b>（B1–B7），最上面 EB 是緊急煞車。</td></tr>
+<tr><th>主控制把手</th><td>用滑鼠或手指拖曳、點檔位，或在畫面任何地方滾動滑鼠滾輪。和日本的單把手駕駛台相同：<b>往下拉是加速</b>（P1–P4），<b>往上推是煞車</b>（B1–B7），最上面 EB 是緊急煞車。</td></tr>
 <tr><th>出發</th><td>乘客上完車後按「關門」，再把把手拉到 P4。車門沒關好時無法加速。</td></tr>
 <tr><th>行駛</th><td>速度表外圈的綠色三角是目前速限。超過 3 km/h 以上 ATC 會自動煞車並扣分。快到速限時放回 N 滑行。</td></tr>
 <tr><th>停車</th><td>用 B4 煞車的起點：時速 65 約在停車線前 260 公尺，時速 80 約 390 公尺，時速 100 約 610 公尺。剩幾公尺時減到 B2 會停得更穩。停在綠色範圍內就能按「開門」。停過頭可用「倒車」修正，超過 15 公尺算過站。</td></tr>
@@ -575,9 +599,15 @@ function update(dt){
  if(!G.opp){G.oppT-=dt;if(G.oppT<0&&G.s+420<L.end)G.opp={s:G.s+420}}else{G.opp.s-=13.5*dt;if(G.opp.s+TL<G.s-120||G.opp.s<0){G.opp=null;G.oppT=22+Math.random()*40}}
 }
 
+/* 行駛中保持螢幕開啟；安裝成 App 時，返回鍵先暫停而不是直接離開 */
+let wl=null;async function awake(on){try{if(on&&!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}else if(!on&&wl){await wl.release();wl=null}}catch(e){wl=null}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(G.mode==='run'||G.mode==='pause'))awake(true)});
+if(['fullscreen','standalone'].some(m=>matchMedia(`(display-mode:${m})`).matches)){const mark=()=>{if(!(history.state&&history.state.g))history.pushState({g:1},'')};$('go').addEventListener('click',mark);
+ addEventListener('popstate',()=>{if(G.mode==='run'){menuDlg();mark()}else if(G.mode!=='menu')toMenu();else $('dlg').hidden=true})}
 /* ───────── 9. 畫面更新 ───────── */
 let VW=0,VH=0,DPR=1;
-function resize(){const r=$('stage').getBoundingClientRect();VW=r.width;VH=r.height;DPR=Math.min(devicePixelRatio||1,VW*VH>1.6e6?1.25:1.75);ren.setPixelRatio(DPR);ren.setSize(VW,VH,false);cam.aspect=VW/VH;cam.fov=VW<VH?76:60;cam.updateProjectionMatrix();const c=$('gau');c.width=c.clientWidth*2;c.height=c.clientHeight*2}
+let qf=1,ema=.016,qT=0;const coarse=matchMedia('(pointer:coarse)').matches;
+function resize(){const r=$('stage').getBoundingClientRect();VW=r.width;VH=r.height;DPR=Math.min(devicePixelRatio||1,VW*VH>1.6e6?1.25:coarse?1.6:1.75)*qf;ren.setPixelRatio(DPR);ren.setSize(VW,VH,false);cam.aspect=VW/VH;cam.fov=VW<VH?76:60;cam.updateProjectionMatrix();const c=$('gau');c.width=c.clientWidth*2;c.height=c.clientHeight*2}
 addEventListener('resize',resize);
 const va=new T.Vector3,vb=new T.Vector3,mainFog=new T.Color(.02,.022,.025),duskFog=new T.Color(.62,.37,.34);let lean=0,sway=0;
 function camAt(c,s,x,y,s2,x2,y2){const p=W(s,x,y);c.position.set(...p);const q=W(s2,x2,y2);c.lookAt(q[0],q[1],q[2])}
@@ -653,6 +683,7 @@ function hud(){
 }
 let last=0,acc=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000||0);last=now;
+ if(G.mode==='run'&&!G.rate&&dt<.1){ema+=(dt-ema)*.04;qT+=dt;if(qT>2.5){qT=0;if(ema>.028&&qf>.55){qf*=.82;resize()}}}
  if(G.mode==='run'){acc+=dt*(G.rate||1);while(acc>1/60&&G.mode==='run'){update(1/60);acc-=1/60}if(G.mode==='run'){moveActors(dt,G.door);hud()}gauges()}
  if(G.mode!=='pause'||true)render(dt,now);audioTick()}
 
@@ -686,12 +717,13 @@ for(const id of['map'])$(id).addEventListener('wheel',e=>{const m=$(id);if(m.scr
 $('pre').onclick=e=>{const i=e.target.dataset.p;if(i===undefined)return;if(i==='r'){if(pick)return;[from,to]=[to,from];lp=-lp}else{const p=presets()[i];from=p[1];to=p[2];if(D.loop)lp=p[3]}pick=0;drawMenu()};
 $('lv').onclick=e=>{if(e.target.dataset.l){lvl=+e.target.dataset.l;drawMenu()}};
 $('mH').onclick=help;$('mS').onclick=()=>setSound(!sound);$('go').onclick=()=>{if(pick){const e=D.st.length-1;to=D.loop?from:from<e?e:0;pick=0;drawMenu()}start()};
-function toMenu(){G.mode='menu';try{speechSynthesis.cancel()}catch(e){}$('dlg').hidden=true;$('menu').hidden=false;$('hud').hidden=$('desk').hidden=true;$('cab').style.display='none';L=makeLine(0,from,to);useTrain();plan();actI=-1;G.cur=L.A;G.s=L.stop[L.A];G.v=0;G.door=1;G.opp=null;G.phase='board';G.snap=true;setActors(L.A);stream(G.s,true);resize();drawMap();drawMenu()}
+function toMenu(){G.mode='menu';awake(false);try{speechSynthesis.cancel()}catch(e){}$('dlg').hidden=true;$('menu').hidden=false;$('hud').hidden=$('desk').hidden=true;$('cab').style.display='none';L=makeLine(0,from,to);useTrain();plan();actI=-1;G.cur=L.A;G.s=L.stop[L.A];G.v=0;G.door=1;G.opp=null;G.phase='board';G.snap=true;setActors(L.A);stream(G.s,true);resize();drawMap();drawMenu()}
 $('go').addEventListener('click',()=>{$('cab').style.display='';$('bA').classList.remove('act');G.snap=true});
 $('dlg').addEventListener('click',e=>{if(e.target.dataset.a==='again'){$('cab').style.display='';$('bA').classList.remove('act');G.snap=true}});
 setSound(sound);toMenu();requestAnimationFrame(frame);
 if(document.fonts)Promise.all([document.fonts.load('900 40px "Zen Kaku Gothic New"','渋谷'),document.fonts.load('700 20px "Zen Kaku Gothic New"','しぶや')]).then(()=>{for(const k in signs)delete signs[k];trainOf='';useTrain();for(const p of pieces)drop(p);stream(G.s,true)}).catch(()=>{});
 }
 </script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 </body>
 </html>
